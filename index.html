@@ -1,0 +1,1029 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ระบบยืม-คืนเครื่องมือแพทย์</title>
+</head>
+<body>
+   <title>ระบบยืม-คืนเครื่องมือแพทย์</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link href="./aboutme.html" rel="stylesheet">
+<style>
+/* Layout: sticky app bar + tab nav, one working view at a time (dashboard / equipment / borrow-return / history) */
+:root{
+  --bg:#f2f6f7; --card:#ffffff; --soft:#eaf1f2; --tx:#15262c; --mut:#60737b; --bd:#d9e3e6;
+  --pri:#0f766e; --onpri:#ffffff; --ok:#1b9a72; --bor:#3a7bd5; --rep:#d98a1f; --bad:#d04444; --cal:#8456e0; --ontag:#ffffff;
+  --font:'Sarabun','Noto Sans Thai',system-ui,sans-serif; --mono:ui-monospace,'SF Mono',Menlo,Consolas,monospace;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --bg:#0d171c; --card:#152229; --soft:#1b2b33; --tx:#e5edf0; --mut:#92a4ac; --bd:#26363e;
+  --pri:#2dd4bf; --onpri:#05201c; --ok:#3cc795; --bor:#6ba6f5; --rep:#eba746; --bad:#f07272; --cal:#a98cf5; --ontag:#0d171c; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#0d171c; --card:#152229; --soft:#1b2b33; --tx:#e5edf0; --mut:#92a4ac; --bd:#26363e;
+  --pri:#2dd4bf; --onpri:#05201c; --ok:#3cc795; --bor:#6ba6f5; --rep:#eba746; --bad:#f07272; --cal:#a98cf5; --ontag:#0d171c; color-scheme:dark}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--tx);font-family:var(--font);font-size:15px;line-height:1.5;
+  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:0 32px}
+.wrap{max-width:1180px;margin:0 auto}
+header{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between;padding:16px 0 10px}
+h1{font-size:20px;margin:0;line-height:1.25}
+h1 small{display:block;font-size:12.5px;font-weight:400;color:var(--mut)}
+h2{font-size:15px;margin:0 0 10px}
+.ctl{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+select,input,textarea,button{font:inherit;color:var(--tx)}
+select,input[type=text],input[type=date],input[type=search],input[type=password],textarea{padding:8px 10px;border-radius:8px;border:1px solid var(--bd);background:var(--card);width:100%;min-width:0}
+select.sm{width:auto}
+:focus-visible{outline:2px solid var(--pri);outline-offset:2px}
+nav{display:flex;gap:4px;overflow-x:auto;border-bottom:1px solid var(--bd);margin-bottom:16px}
+nav button{background:none;border:0;border-bottom:3px solid transparent;padding:10px 14px;cursor:pointer;color:var(--mut);font-weight:600;white-space:nowrap}
+nav button[aria-selected=true]{color:var(--pri);border-bottom-color:var(--pri)}
+.btn{background:var(--pri);color:var(--onpri);border:0;border-radius:8px;padding:9px 16px;font-weight:600;cursor:pointer}
+.btn.ghost{background:var(--soft);color:var(--tx);border:1px solid var(--bd)}
+.btn.sm{padding:5px 11px;font-size:13px}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.grid{display:grid;gap:14px}
+.kpis{grid-template-columns:repeat(auto-fit,minmax(150px,1fr));margin-bottom:14px}
+.two{grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));margin-bottom:14px}
+.card{background:var(--card);border:1px solid var(--bd);border-radius:12px;padding:14px 16px;min-width:0}
+.k{border-left:4px solid var(--c)}
+.k .n{font-size:28px;font-weight:700;line-height:1.1;font-variant-numeric:tabular-nums}
+.k .l{color:var(--mut);font-size:13px}
+.row{display:grid;grid-template-columns:96px 1fr 34px;gap:8px;align-items:center;margin:7px 0;font-size:13px}
+.row b{text-align:right;font-variant-numeric:tabular-nums}
+.bar{display:flex;height:16px;border-radius:5px;overflow:hidden;background:var(--soft)}
+.bar i{display:block}
+.leg{display:flex;flex-wrap:wrap;gap:6px 12px;font-size:12px;color:var(--mut);margin-top:8px}
+.leg b{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:4px}
+.donutw{display:flex;gap:18px;align-items:center;flex-wrap:wrap}
+.donut{width:128px;height:128px;border-radius:50%;position:relative;flex:none}
+.donut::after{content:attr(data-t);position:absolute;inset:26px;background:var(--card);border-radius:50%;display:grid;place-items:center;font-weight:700;font-size:22px}
+.scroll{overflow-x:auto}
+.clk{cursor:pointer;border-radius:8px;background:none;border:0;padding:0;font:inherit;color:inherit;text-align:inherit}
+.clk:hover,.clk:focus-visible{background:var(--soft);outline:2px solid var(--pri);outline-offset:2px}
+table{width:100%;border-collapse:collapse;font-size:13px}
+th,td{text-align:left;padding:7px 8px;border-bottom:1px solid var(--bd);white-space:nowrap}
+th{color:var(--mut);font-weight:600}
+td.num{font-variant-numeric:tabular-nums}
+.tag{padding:2px 9px;border-radius:99px;font-size:12px;color:var(--ontag);font-weight:600;white-space:nowrap;display:inline-block}
+.mono{font-family:var(--mono);font-size:.92em}
+.mut{color:var(--mut);font-size:13px}
+.bad{color:var(--bad);font-weight:700}
+.trend{display:flex;align-items:flex-end;gap:10px;height:140px;padding-top:8px}
+.trend div{flex:1;text-align:center;font-size:12px;color:var(--mut);min-width:0}
+.trend span{display:block;background:var(--bor);border-radius:4px 4px 0 0;margin-bottom:4px}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{border:1px solid var(--bd);background:var(--card);border-radius:99px;padding:4px 12px;font-size:13px;cursor:pointer}
+.chip[aria-pressed=true]{background:var(--pri);color:var(--onpri);border-color:var(--pri)}
+.toolbar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:12px}
+.toolbar input{max-width:280px}
+.eqs{grid-template-columns:repeat(auto-fill,minmax(min(100%,250px),1fr))}
+.eq{display:flex;flex-direction:column;gap:3px}
+.eqh{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.acts{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+label.f{display:block;margin-bottom:12px;font-size:13px;color:var(--mut)}
+label.f>*:last-child{margin-top:4px;color:var(--tx)}
+.info{border:1px solid var(--bd);background:var(--soft);border-radius:10px;padding:10px 12px;margin-bottom:12px;font-size:14px;min-height:64px}
+.blocked{border-color:var(--bad)}
+.okbox{border-color:var(--ok)}
+.hint{font-size:12px;color:var(--mut);margin:0 0 10px}
+#toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(20px + env(safe-area-inset-bottom,0px));background:var(--tx);color:var(--bg);padding:10px 16px;border-radius:10px;font-size:14px;z-index:30;max-width:calc(100% - 32px);box-shadow:0 4px 18px rgba(0,0,0,.25)}
+#modal{position:fixed;inset:0;background:rgba(0,0,0,.5);display:grid;place-items:center;z-index:20;padding:16px}
+.mbox{background:var(--card);border-radius:14px;padding:18px;max-width:320px;width:100%;text-align:center}
+.qrbox{background:#fff;padding:10px;border-radius:8px;display:inline-block;line-height:0}
+.qrbox svg{width:200px;height:200px}
+.note{font-size:12px;color:var(--mut);text-align:center;margin-top:18px}
+[hidden]{display:none!important}
+.login{min-height:80vh;display:grid;place-items:center;padding:24px 0}
+.lbox{width:100%;max-width:400px;padding:20px}
+.lbox h1{margin-bottom:16px}
+.err{color:var(--bad);font-size:13px;min-height:20px;margin:0 0 8px}
+.demo{font-size:12.5px;background:var(--soft);border:1px solid var(--bd);border-radius:10px;padding:10px 12px;margin-top:16px}
+.demo table{font-size:12.5px;margin-top:6px}
+.demo td,.demo th{padding:3px 10px 3px 0;border:0}
+.types{grid-template-columns:repeat(auto-fill,minmax(min(100%,230px),1fr))}
+.tc{display:flex;flex-direction:column;gap:6px}
+.mimg{position:relative;width:100%;aspect-ratio:4/3;border-radius:8px;background:var(--soft);border:1px solid var(--bd);display:grid;place-items:center;overflow:hidden;color:var(--mut);font-size:13px}
+.mimg img{width:100%;height:100%;object-fit:cover;display:block}
+.proof{max-width:360px}
+.tc .big{font-size:30px;font-weight:700;line-height:1;font-variant-numeric:tabular-nums}
+.tc .big small{font-size:13px;font-weight:400;color:var(--mut)}
+.tc.out .big{color:var(--bad)}
+.tc.low .big{color:var(--rep)}
+.step{display:inline-flex;align-items:center;border:1px solid var(--bd);border-radius:8px;overflow:hidden}
+.step button{background:var(--soft);border:0;width:36px;height:36px;font-size:18px;cursor:pointer}
+.step button:disabled{opacity:.4;cursor:not-allowed}
+.step output{min-width:38px;text-align:center;font-weight:700;font-variant-numeric:tabular-nums}
+.pick{margin:8px 0 0;padding:0;list-style:none;display:flex;flex-wrap:wrap;gap:6px;justify-content:center}
+details summary{cursor:pointer;font-weight:600;margin-bottom:10px}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+</style>
+
+<div class="wrap">
+  <section class="login" id="login">
+    <form class="card lbox" id="lf" autocomplete="off">
+      <h1>ระบบยืม-คืนเครื่องมือแพทย์<small>ศูนย์เครื่องมือแพทย์ · กรอกรหัสก่อนเข้าใช้งาน</small></h1>
+      <label class="f" for="lcode">รหัสพนักงาน<input type="text" id="lcode" autocapitalize="characters" required></label>
+      <label class="f" for="lpin">รหัส PIN<input type="password" id="lpin" inputmode="numeric" maxlength="4" required></label>
+      <p class="err" id="lerr" role="alert"></p>
+      <button class="btn" id="lgo" type="submit" style="width:100%">เข้าสู่ระบบ</button>
+    </form>
+  </section>
+  <div id="app" hidden>
+  <header>
+    <h1>ระบบยืม-คืนเครื่องมือแพทย์<small>ศูนย์เครื่องมือแพทย์ · ต้นแบบใช้งานได้ ข้อมูลตัวอย่าง</small></h1>
+    <div class="ctl">
+      <span class="mut" id="who"></span>
+      <button class="btn ghost sm" id="snd" type="button" aria-pressed="true" title="เปิด/ปิดเสียงแจ้งเตือน">🔔 เสียง: เปิด</button>
+      <button class="btn ghost sm" id="reset" type="button">รีเซ็ตข้อมูลตัวอย่าง</button>
+      <button class="btn ghost sm" id="logout" type="button">ออกจากระบบ</button>
+    </div>
+  </header>
+  <nav role="tablist" id="nav"></nav>
+  <main id="view"></main>
+  </div>
+  <div class="note">ข้อมูลทั้งหมดเป็นข้อมูลจำลองเพื่อการสาธิต เก็บในเบราว์เซอร์ของคุณเท่านั้น ไม่ใช่ข้อมูลจริงของหน่วยงานใด</div>
+</div>
+<div id="toast" hidden></div>
+<div id="modal" hidden></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jsQR/1.4.0/jsQR.min.js"></script>
+<script>
+const DAY=864e5;
+const T=new Date();T.setHours(0,0,0,0);const TODAY=T.getTime();
+const DEPTS=['ER','ICU','อายุรกรรม','ศัลยกรรม','ห้องผ่าตัด','กุมารเวช','OPD'];
+const NAMES=['พว.สมหญิง ใจดี','พว.วิภา สุขสวัสดิ์','พว.ณัฐ รักงาน','พว.ปรีชา แก้วใส','พว.อรอนงค์ ทองดี','พว.สุกัญญา พรหมมา'];
+const TYPES=[ // models: [ชื่อรุ่น, จำนวนเครื่องตัวอย่าง] รวม 60 เครื่อง
+ {k:'INF',name:'Infusion Pump',models:[['TE-LM830',5],['TE-LM700',5],['TE-171',4]]},
+ {k:'SYR',name:'Syringe Pump',models:[['TE-SS830',5],['TE-331',5]]},
+ {k:'VEN',name:'Ventilator',models:[['Drager Sabina 300',3],['Bennett 840',3],['HAMILTON-G5',3],['ELISA 800',2],['Zoll',3]]},
+ {k:'FED',name:'Feeding Pump',models:[['HK-300',5],['AGILIA VP MC',4]]},
+ {k:'HFN',name:'High Flow',models:[['AIR O2',5],['HUMID-BH',4]]},
+ {k:'PNE',name:'Pneumatic',models:[['DVT-2600',4]]}];
+const ST={ok:['ว่าง','var(--ok)'],bor:['ถูกยืม','var(--bor)'],rep:['ซ่อม','var(--rep)'],cal:['เกินกำหนดสอบเทียบ','var(--cal)'],pm:['เกินกำหนด PM','var(--bad)']};
+const USERS=[
+ {code:'ER01',pin:'1001',name:'แผนก ER',role:'user',dept:'ER',label:'ระบบพยาบาล'},
+ {code:'ICU1',pin:'1002',name:'แผนก ICU',role:'user',dept:'ICU',label:'ระบบพยาบาล'},
+ {code:'MED1',pin:'1003',name:'แผนก อายุรกรรม',role:'user',dept:'อายุรกรรม',label:'ระบบพยาบาล'},
+ {code:'SUR1',pin:'1004',name:'แผนก ศัลยกรรม',role:'user',dept:'ศัลยกรรม',label:'ระบบพยาบาล'},
+ {code:'OR01',pin:'1005',name:'แผนก ห้องผ่าตัด',role:'user',dept:'ห้องผ่าตัด',label:'ระบบพยาบาล'},
+ {code:'PED1',pin:'1006',name:'แผนก กุมารเวช',role:'user',dept:'กุมารเวช',label:'ระบบพยาบาล'},
+ {code:'OPD1',pin:'1007',name:'แผนก OPD',role:'user',dept:'OPD',label:'ระบบพยาบาล'},
+ {code:'T001',pin:'2222',name:'ช่างเครื่องมือแพทย์.',role:'tech',label:'ระบบช่างสอบเทียบ/ซ่อมบำรุง'},
+ {code:'A001',pin:'9999',name:'ผู้ดูแลระบบ',role:'admin',label:'ผู้ดูแลระบบ'},
+ {code:'L001',pin:'3333',name:'ขนส่งโลจิสติก',role:'log',label:'ระบบโลจิสติก'}];
+const MONTHS=['ม.ค.','ก.พ.','มี.ค.','เม.ย.','พ.ค.','มิ.ย.','ก.ค.','ส.ค.','ก.ย.','ต.ค.','พ.ย.','ธ.ค.'];
+const KEY='medloan-demo-v8';
+
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const fd=ms=>new Date(ms).toLocaleDateString('th-TH',{day:'numeric',month:'short',year:'2-digit'});
+const ft=ms=>new Date(ms).toLocaleTimeString('th-TH',{hour:'2-digit',minute:'2-digit'});
+const ymd=ms=>{const d=new Date(ms);return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
+const tag=k=>`<span class="tag" style="background:${ST[k][1]}">${ST[k][0]}</span>`;
+
+function makeSeed(){
+  let s=11;const r=()=>(s=(s*9301+49297)%233280)/233280;const pk=a=>a[Math.floor(r()*a.length)];
+  const eq=[];
+  TYPES.forEach(t=>{let i=0;t.models.forEach(([model,cnt])=>{for(let j=0;j<cnt;j++){i++;
+    const x=r();const days=x<.05?-Math.floor(r()*40)-1:x<.28?Math.floor(r()*28)+2:40+Math.floor(r()*320);
+    eq.push({id:t.k+'-'+String(i).padStart(3,'0'),type:t.name,brand:model,sn:'SN'+(100000+Math.floor(r()*899999)),dept:pk(DEPTS),cal:TODAY+days*DAY,rep:r()<.07});
+  }})});
+  const tx=[];let c=1;const nid=()=>'T'+String(c++).padStart(4,'0');
+  for(let i=0;i<170;i++){
+    const e=pk(eq),b=TODAY-(3+Math.floor(r()*177))*DAY,d=1+Math.floor(r()*4);
+    tx.push({id:nid(),eq:e.id,user:pk(NAMES),dept:pk(DEPTS),b,due:b+3*DAY,ret:b+d*DAY,cond:r()<.9?'ปกติ':pk(['อุปกรณ์ไม่ครบ','ชำรุด']),note:''});
+  }
+  let open=0;
+  for(const e of eq){
+    if(open>=6)break;
+    if(e.rep||e.cal<TODAY||r()>.32)continue;
+    const b=TODAY-Math.floor(r()*6)*DAY;
+    tx.push({id:nid(),eq:e.id,user:open<2?NAMES[0]:pk(NAMES),dept:pk(DEPTS),b:b+9*36e5,due:b+3*DAY,ret:null,cond:'',note:''});open++;
+  }
+  return {eq,tx,n:c};
+}
+let S;
+function load(){try{const j=JSON.parse(localStorage.getItem(KEY));if(j&&j.eq&&j.tx)return j}catch(e){}return null}
+function save(){try{localStorage.setItem(KEY,JSON.stringify(S));return true}catch(e){return false}}
+S=load()||makeSeed();
+/* รอบดูแลเครื่อง: Calibration ทุก 1 ปี, Preventive Maintenance (PM) ทุก 6 เดือน */
+const addMonths=(ms,n)=>{const d=new Date(ms);d.setMonth(d.getMonth()+n);return d.getTime()};
+function ensurePM(){let ch=false;S.eq.forEach(e=>{if(typeof e.pm!=='number'){let h=0;for(const c of e.id)h=(h*31+c.charCodeAt(0))>>>0;
+  e.pm=TODAY+(h%100<14||(h%3===0&&openTx(e.id))?-(h%45+1):10+h%170)*DAY;ch=true}});if(ch)save()}
+const NEAR=30; // เตือนล่วงหน้า CAL ก่อนถึงรอบ (วัน)
+function maintItems(e){
+  const mk=(name,every,due,last,near)=>{const n=Math.round((due-TODAY)/DAY);
+    return {name,every,due,last,n,lvl:n<0?'over':n===0?'today':(near&&n<=NEAR)?'near':'ok'}};
+  return [mk('Calibration (สอบเทียบ)','ทุก 1 ปี',e.cal,e.calLast||addMonths(e.cal,-12),true),
+          mk('Preventive Maintenance (PM)','ทุก 6 เดือน',e.pm,e.pmLast||addMonths(e.pm,-6),false)];
+}
+const LV={over:['var(--bad)',x=>`เกินกำหนด ${-x.n} วัน`],today:['var(--rep)',()=>'ครบกำหนดวันนี้'],near:['var(--rep)',x=>`ใกล้ถึงรอบ อีก ${x.n} วัน`],ok:['var(--ok)',x=>`ยังไม่ถึงรอบ อีก ${x.n} วัน`]};
+const needAlert=its=>its.some(x=>x.lvl!=='ok');
+let lastAlert='';
+function maintModal(e,returned){
+  const its=maintItems(e);if(!needAlert(its))return;
+  const anyOver=its.some(x=>x.lvl==='over');
+  const rows=its.map(x=>{const [c,t]=LV[x.lvl];return `<div style="text-align:left;border:1px solid var(--bd);border-left:4px solid ${c};border-radius:8px;padding:8px 10px;margin:8px 0"><b>${x.name}</b><br><span class="mut">รอบ${x.every} · ครบกำหนด ${fd(x.due)}<br>ทำล่าสุด ${fd(x.last)}</span><br><b style="color:${x.lvl==='ok'?'inherit':c}">${t(x)}</b></div>`}).join('');
+  const calOver=its[0].lvl==='over';
+  const m=$('#modal');
+  m.innerHTML=`<div class="mbox" role="alertdialog" aria-label="แจ้งเตือนรอบบำรุงรักษาเครื่อง"><div style="font-size:34px;line-height:1">⚠️</div><h2 style="font-size:17px;margin:6px 0 2px">${anyOver?'เครื่องเกินกำหนดรอบบำรุงรักษา':'เครื่องถึงรอบ/ใกล้ถึงรอบบำรุงรักษา'}</h2>
+  <div class="mono"><b>${e.id}</b> · ${esc(e.type)}</div>${returned?'<div class="mut" style="margin-top:4px">บันทึกการคืนเครื่องเรียบร้อยแล้ว</div>':''}${rows}
+  <p class="hint" style="margin:8px 0 12px">${anyOver?'เครื่องนี้จะยืมไม่ได้จนกว่าจะทำ CAL/PM แล้วบันทึกวันที่ในแท็บ "CAL/PM เกินรอบ" ':''}กรุณาส่งให้ช่างสอบเทียบ/ซ่อมบำรุงดำเนินการ</p><button class="btn" type="button" data-act="close" autofocus>รับทราบ</button></div>`;
+  m.hidden=false;
+}
+
+let role='user',cur=null,tab='dash',fq='',fs='all',prefillBorrow='',prefillReturn='',hf='all',qty={},selType=null,LF=null;
+const keepForm=()=>{if($('#buser'))LF={u:$('#buser').value,d:$('#bdept').value,due:$('#bdue').value,n:$('#bnote').value}};
+const ME=()=>cur?cur.name:'';
+const canTech=()=>role==='admin'||role==='tech';
+const canLog=()=>role==='log';
+const canReturn=()=>role==='admin';
+const borrowerNames=()=>[...new Set([ME(),...S.tx.filter(mineTx).map(t=>t.user)].filter(Boolean))].sort((a,b)=>a.localeCompare(b,'th'));
+const myDept=()=>cur&&cur.dept||'';
+const mineTx=t=>role!=='user'||t.dept===myDept();
+const mineReq=r=>role!=='user'||r.dept===myDept();
+const openTx=id=>S.tx.find(t=>t.eq===id&&!t.ret);
+function mkTx(r,eid,now){return {id:nextId(),eq:eid,user:r.user,by:r.appBy||'',dept:r.dept,b:now,due:r.due,ret:null,cond:'',note:r.note,req:r.id,hand:false}}
+function fixS(){S.req=S.req||[];S.rn=S.rn||1;S.photos=S.photos||{};ensurePM();
+  /* ข้อมูลเก่าที่อนุมัติแล้วแต่ยังไม่มีรายการยืม: ตัดเครื่องออกจากคลังตามรหัสที่สุ่มไว้ */
+  S.req.filter(r=>r.status==='approved').forEach(r=>Object.values(r.res||{}).flat().forEach(eid=>{if(!S.tx.some(t=>t.eq===eid&&!t.ret))S.tx.push(mkTx(r,eid,r.appAt||Date.now()))}))}
+fixS();
+function status(e){if(e.rep)return 'rep';if(openTx(e.id))return 'bor';if(e.cal<TODAY)return 'cal';if(e.pm<TODAY)return 'pm';return 'ok'}
+const byId=id=>S.eq.find(e=>e.id===id);
+const isOver=t=>!t.ret&&t.due<TODAY;
+function dueTxt(ms){const n=Math.round((ms-TODAY)/DAY);return n<0?`เกิน ${-n} วัน`:n===0?'วันนี้':`อีก ${n} วัน`}
+function toast(m){const t=$('#toast');t.textContent=m;t.hidden=false;clearTimeout(toast.h);toast.h=setTimeout(()=>t.hidden=true,3200)}
+function nextId(){const n=S.n||S.tx.length+1;S.n=n+1;return 'T'+String(n).padStart(4,'0')}
+
+/* ---------- views ---------- */
+/* ---------- สถิติการใช้งานของกราฟในหน้าภาพรวม (กดที่กราฟเพื่อดู) ---------- */
+const useDays=x=>Math.max(0,((x.ret||Date.now())-x.b)/DAY);
+const f1=n=>(Math.round(n*10)/10).toLocaleString('th-TH');
+const sumDays=a=>a.reduce((t,x)=>t+useDays(x),0);
+const byKey=(a,fn)=>{const m={};a.forEach(x=>{const k=fn(x);(m[k]=m[k]||[]).push(x)});return Object.entries(m)};
+function utilOf(ids){const w0=TODAY-30*DAY,now=Date.now();let used=0;
+  S.tx.filter(x=>ids.includes(x.eq)).forEach(x=>{const a=Math.max(x.b,w0),b=Math.min(x.ret||now,now);if(b>a)used+=(b-a)/DAY});
+  return ids.length?Math.min(100,Math.round(used/(ids.length*30)*100)):0}
+const mrange=i=>{const d=new Date(T.getFullYear(),T.getMonth()-(5-i),1);return [d.getFullYear(),d.getMonth()]};
+const inMon=i=>{const [y,m]=mrange(i);return S.tx.filter(x=>{const d=new Date(x.b);return d.getFullYear()===y&&d.getMonth()===m})};
+const kbox=(n,l,c)=>`<div style="flex:1 1 118px;border:1px solid var(--bd);border-left:4px solid ${c||'var(--pri)'};border-radius:8px;padding:8px 10px"><div style="font-size:22px;font-weight:700;line-height:1.1;font-variant-numeric:tabular-nums">${n}</div><div class="mut">${l}</div></div>`;
+const kwrap=a=>`<div style="display:flex;flex-wrap:wrap;gap:8px;margin:8px 0 12px">${a.join('')}</div>`;
+const sec=t=>`<h3 style="font-size:14px;margin:14px 0 4px">${t}</h3>`;
+const stbl=(head,rows)=>`<div class="scroll"><table><tr>${head.map(h=>`<th>${h}</th>`).join('')}</tr>${rows.map(r=>`<tr>${r.map(c=>`<td>${c}</td>`).join('')}</tr>`).join('')||`<tr><td colspan="${head.length}" class="mut">ยังไม่มีข้อมูล</td></tr>`}</table></div>`;
+const mid=id=>`<span class="mono">${id}</span>`;
+function openStat(title,sub,body){
+  const m=$('#modal');
+  m.innerHTML=`<div class="mbox" role="dialog" aria-label="${esc(title)}" style="max-width:660px;max-height:88vh;overflow:auto;text-align:left"><div class="eqh"><h2 style="margin:0">${esc(title)}</h2><button class="btn ghost sm" type="button" data-act="close" autofocus>ปิด</button></div><div class="mut" style="margin:2px 0 4px">${sub}</div>${body}</div>`;
+  m.hidden=false;
+}
+function statModal(k,v){
+  if(k==='type'){
+    const t=TYPES[+v],eqs=S.eq.filter(e=>e.type===t.name),ids=eqs.map(e=>e.id),w0=TODAY-30*DAY;
+    const all=S.tx.filter(x=>ids.includes(x.eq)),u=utilOf(ids);
+    const models=t.models.map(([m])=>{const mi=eqs.filter(e=>e.brand===m).map(e=>e.id),a=all.filter(x=>mi.includes(x.eq));
+      return [esc(m),mi.length,a.length,a.filter(x=>x.b>=w0).length,f1(sumDays(a)),utilOf(mi)+'%']});
+    const depts=byKey(all,x=>x.dept).sort((a,b)=>b[1].length-a[1].length).map(([d,a])=>[esc(d),a.length,f1(sumDays(a))]);
+    const top=eqs.map(e=>{const a=all.filter(x=>x.eq===e.id);return {e,n:a.length,d:sumDays(a)}}).sort((a,b)=>b.n-a.n||b.d-a.d).slice(0,5)
+      .map(o=>[mid(o.e.id),esc(o.e.brand),o.n,f1(o.d),tag(status(o.e))]);
+    openStat(`สถิติการใช้งาน ${t.name}`,'ข้อมูลจากประวัติการยืมทั้งหมด',
+      kwrap([kbox(eqs.length,'เครื่องทั้งหมด'),kbox(all.length,'ครั้งที่ยืมทั้งหมด','var(--bor)'),kbox(all.filter(x=>x.b>=w0).length,'ครั้งที่ยืม 30 วันล่าสุด','var(--bor)'),kbox(f1(sumDays(all)),'วันใช้งานรวม'),kbox(u+'%','อัตราใช้งาน 30 วัน',u>=40?'var(--rep)':'var(--bor)'),kbox(all.filter(x=>!x.ret).length,'ถูกยืมอยู่ตอนนี้','var(--bad)')])
+      +sec('แยกตามรุ่น')+stbl(['รุ่น','เครื่อง','ยืม (ครั้ง)','ยืม 30 วัน','วันใช้งานรวม','ใช้งาน 30 วัน'],models)
+      +sec('แยกตามแผนกที่ยืม')+stbl(['แผนก','ยืม (ครั้ง)','วันใช้งานรวม'],depts)
+      +sec('เครื่องที่ถูกใช้งานมากที่สุด')+stbl(['ID CODE','รุ่น','ยืม (ครั้ง)','วันใช้งานรวม','สถานะ'],top));
+  }else if(k==='mon'){
+    const i=+v,[y,m]=mrange(i),a=inMon(i),prev=inMon(i-1),df=a.length-prev.length;
+    const types=byKey(a,x=>{const e=byId(x.eq);return e?e.type+' · '+e.brand:'ไม่ทราบ'}).sort((p,q)=>q[1].length-p[1].length).map(([n,l])=>[esc(n),l.length,f1(sumDays(l))]);
+    const depts=byKey(a,x=>x.dept).sort((p,q)=>q[1].length-p[1].length).map(([d,l])=>[esc(d),l.length,f1(sumDays(l))]);
+    openStat(`สถิติการยืม ${MONTHS[m]} ${y+543}`,'นับตามวันที่ยืม',
+      kwrap([kbox(a.length,'ครั้งที่ยืม','var(--bor)'),kbox((df>0?'+':'')+df,'เทียบเดือนก่อน ('+prev.length+')',df>0?'var(--rep)':'var(--ok)'),kbox(a.filter(x=>x.ret).length,'คืนแล้ว','var(--ok)'),kbox(a.filter(x=>!x.ret).length,'ยังไม่คืน','var(--bad)'),kbox(a.filter(isOver).length,'เกินกำหนดคืน','var(--bad)'),kbox(a.length?f1(sumDays(a)/a.length):'0','วันใช้งานเฉลี่ย/ครั้ง')])
+      +sec('แยกตามชนิด · รุ่น')+stbl(['ชนิด · รุ่น','ยืม (ครั้ง)','วันใช้งานรวม'],types)
+      +sec('แยกตามแผนกที่ยืม')+stbl(['แผนก','ยืม (ครั้ง)','วันใช้งานรวม'],depts));
+  }else if(k==='st'){
+    const keys=Object.keys(ST);
+    if(v==='all'){
+      const rows=TYPES.map(t=>{const u=S.eq.filter(e=>e.type===t.name);return [esc(t.name),...keys.map(s=>u.filter(e=>status(e)===s).length||'–'),`<b>${u.length}</b>`]});
+      rows.push(['<b>รวม</b>',...keys.map(s=>S.eq.filter(e=>status(e)===s).length||'–'),`<b>${S.eq.length}</b>`]);
+      openStat('สถิติสถานะเครื่องทั้งหมด','จำนวนเครื่องแยกตามชนิดและสถานะ',
+        kwrap([kbox(S.eq.length,'เครื่องทั้งหมด'),kbox(S.tx.length,'ครั้งที่ยืมทั้งหมด','var(--bor)'),kbox(S.tx.filter(x=>!x.ret).length,'ถูกยืมอยู่ตอนนี้','var(--bad)'),kbox(f1(sumDays(S.tx)),'วันใช้งานรวม'),kbox(S.tx.length?f1(sumDays(S.tx)/S.tx.length):'0','วันใช้งานเฉลี่ย/ครั้ง')])
+        +stbl(['ชนิด',...keys.map(s=>ST[s][0]),'รวม'],rows));
+    }else{
+      const L=S.eq.filter(e=>status(e)===v),tot=S.eq.length||1;
+      const use=L.map(e=>{const a=S.tx.filter(x=>x.eq===e.id);return {e,n:a.length,d:sumDays(a)}}).sort((a,b)=>b.n-a.n||b.d-a.d);
+      const types=byKey(L,e=>e.type).sort((a,b)=>b[1].length-a[1].length).map(([n,l])=>[esc(n),l.length]);
+      openStat(`สถานะ: ${ST[v][0]}`,`${L.length} เครื่อง (${Math.round(L.length/tot*100)}% ของทั้งหมด)`,
+        kwrap([kbox(L.length,'จำนวนเครื่อง',ST[v][1]),kbox(use.reduce((t,o)=>t+o.n,0),'ครั้งที่ยืมรวมของกลุ่มนี้','var(--bor)'),kbox(f1(use.reduce((t,o)=>t+o.d,0)),'วันใช้งานรวม')])
+        +sec('แยกตามชนิด')+stbl(['ชนิด','เครื่อง'],types)
+        +sec('รายเครื่อง (เรียงตามจำนวนครั้งที่ถูกยืม)')+stbl(['ID CODE','ชนิด','รุ่น','แผนก','ยืม (ครั้ง)','วันใช้งานรวม'],use.map(o=>[mid(o.e.id),esc(o.e.type),esc(o.e.brand),esc(o.e.dept),o.n,f1(o.d)])));
+    }
+  }
+}
+
+function dash(){
+  const L=S.eq,cnt=k=>L.filter(e=>status(e)===k).length;
+  const over=S.tx.filter(isOver).length;
+  const calSoon=L.filter(e=>e.cal-TODAY<=30*DAY).length;
+  const K=[['เครื่องทั้งหมด',L.length,'var(--pri)'],['ว่างพร้อมใช้',cnt('ok'),'var(--ok)'],['ถูกยืม',cnt('bor'),'var(--bor)'],['เกินกำหนดคืน',over,'var(--bad)'],['ซ่อม / เกินรอบ CAL-PM',cnt('rep')+cnt('cal')+cnt('pm'),'var(--rep)'],['ใกล้ครบสอบเทียบ ≤30 วัน',calSoon,'var(--cal)']];
+  let h=`<div class="grid kpis">${K.map(k=>`<div class="card k" style="--c:${k[2]}"><div class="n">${k[1]}</div><div class="l">${k[0]}</div></div>`).join('')}</div>`;
+  // ตารางเครื่องที่ยืมอยู่ตอนนี้ แยกตามแผนกที่ยืม x ชนิดเครื่อง: เพิ่มเมื่อยืม ลดเมื่อคืน (แผนก/ชนิดใหม่ขึ้นเองอัตโนมัติ)
+  const H=S.tx.filter(t=>!t.ret).map(t=>({dept:t.dept,type:(byId(t.eq)||{}).type})).filter(x=>x.dept&&x.type);
+  const depts=[...new Set([...DEPTS,...H.map(x=>x.dept)])];
+  const types=[...new Set([...TYPES.map(t=>t.name),...H.map(x=>x.type)])].filter(ty=>H.some(x=>x.type===ty));
+  const cell=a=>a.length?`<b>${a.length}</b>`:'<span class="mut">–</span>';
+  const drows=depts.map(dp=>{const a=H.filter(x=>x.dept===dp);
+    return `<tr><td>${esc(dp)}</td>${types.map(ty=>`<td>${cell(a.filter(x=>x.type===ty))}</td>`).join('')}<td><b>${a.length}</b></td></tr>`}).join('');
+  const dtotal=`<tr style="border-top:2px solid var(--bd)"><td><b>รวม</b></td>${types.map(ty=>`<td>${cell(H.filter(x=>x.type===ty))}</td>`).join('')}<td><b>${H.length}</b></td></tr>`;
+  let acc=0;const tot=L.length||1;
+  const stops=Object.keys(ST).map(k=>{const s=acc;acc+=cnt(k)/tot*100;return `${ST[k][1]} ${s}% ${acc}%`});
+  h+=`<div class="grid"><div class="card"><h2>จำนวนเครื่องที่ยืมแยกตามแผนก</h2><div class="scroll"><table><tr><th>แผนก</th>${types.map(ty=>`<th>${esc(ty)}</th>`).join('')}<th>รวมที่ยืม</th></tr>${drows}${dtotal}</table></div>
+   <div class="leg">ตัวเลข = จำนวนเครื่องที่แผนกนั้นยืมอยู่ตอนนี้ แยกตามชนิดเครื่อง เพิ่มเมื่อมีการยืม และลดลงเมื่อมีการคืน</div></div></div>
+   <div class="grid two"><div class="card"><h2>สถานะเครื่องขณะนี้</h2><div class="donutw"><button type="button" class="clk" data-act="stat" data-k="st" data-v="all" aria-label="ดูสถิติสถานะเครื่องทั้งหมด" title="กดเพื่อดูสถิติ"><div class="donut" data-t="${L.length}" style="background:conic-gradient(${stops.join(',')})"></div></button>
+   <div>${Object.keys(ST).map(k=>`<button type="button" class="clk" data-act="stat" data-k="st" data-v="${k}" title="กดเพื่อดูสถิติ" style="display:block;margin:5px 0;padding:2px 4px">${tag(k)} ${cnt(k)} <span class="mut">(${Math.round(cnt(k)/tot*100)}%)</span></button>`).join('')}</div></div>
+   <div class="leg">กดที่กราฟหรือสถานะเพื่อดูสถิติการใช้งาน</div></div>`;
+  const loans=S.tx.filter(t=>!t.ret).sort((a,b)=>a.due-b.due).slice(0,8);
+  const pm=L.filter(e=>e.cal-TODAY<=30*DAY).sort((a,b)=>a.cal-b.cal).slice(0,8);
+  h+=`<div class="card"><h2>รายการที่กำลังถูกยืม</h2><div class="scroll"><table><tr><th>ID CODE</th><th>เครื่อง</th><th>ผู้ยืม</th><th>กำหนดคืน</th></tr>${
+    loans.map(t=>{const e=byId(t.eq);return `<tr><td class="mono">${t.eq}</td><td>${esc(e?.type)}</td><td>${esc(t.user)}</td><td class="${isOver(t)?'bad':''}">${dueTxt(t.due)}</td></tr>`}).join('')||'<tr><td colspan="4" class="mut">ไม่มีรายการค้าง</td></tr>'}</table></div></div></div>
+   <div class="grid two"><div class="card"><h2>เครื่องใกล้ครบ / เกินกำหนดสอบเทียบ</h2><div class="scroll"><table><tr><th>ID CODE</th><th>เครื่อง</th><th>แผนก</th><th>สอบเทียบ</th></tr>${
+    pm.map(e=>{const n=Math.round((e.cal-TODAY)/DAY);return `<tr><td class="mono">${e.id}</td><td>${esc(e.type)}</td><td>${e.dept}</td><td><span class="tag" style="background:${n<0?'var(--bad)':'var(--rep)'}">${n<0?'เลยกำหนด '+(-n)+' วัน':'อีก '+n+' วัน'}</span></td></tr>`}).join('')||'<tr><td colspan="4" class="mut">ไม่มีรายการ</td></tr>'}</table></div></div>`;
+  // utilization 30 days
+  const w0=TODAY-30*DAY,now=Date.now();
+  const util=TYPES.map(t=>[t.name,utilOf(L.filter(e=>e.type===t.name).map(e=>e.id))]);
+  const mon=[];for(let i=5;i>=0;i--){const d=new Date(T.getFullYear(),T.getMonth()-i,1);mon.push([d.getFullYear(),d.getMonth()])}
+  const mc=mon.map(([y,m])=>S.tx.filter(x=>{const d=new Date(x.b);return d.getFullYear()===y&&d.getMonth()===m}).length);const mx=Math.max(...mc,1);
+  h+=`<div class="card"><h2>อัตราการใช้งาน 30 วันล่าสุด</h2>${util.map((u,i)=>`<div class="row clk" role="button" tabindex="0" data-act="stat" data-k="type" data-v="${i}" title="กดเพื่อดูสถิติ ${esc(u[0])}"><span>${u[0]}</span><div class="bar"><i style="width:${u[1]}%;background:${u[1]>=40?'var(--rep)':'var(--bor)'}"></i></div><b>${u[1]}%</b></div>`).join('')}<div class="leg">สีส้ม = ใช้งานสูง (≥ 40%) ควรพิจารณาจัดซื้อเพิ่ม · กดที่แถวเพื่อดูสถิติแยกตามรุ่นและแผนก</div></div></div>
+   <div class="grid"><div class="card"><h2>จำนวนการยืมรายเดือน (6 เดือนล่าสุด)</h2><div class="trend">${mc.map((v,i)=>`<div class="clk" role="button" tabindex="0" data-act="stat" data-k="mon" data-v="${i}" title="กดเพื่อดูสถิติเดือน ${MONTHS[mon[i][1]]}"><span style="height:${v/mx*90}px"></span>${v}<br>${MONTHS[mon[i][1]]}</div>`).join('')}</div><div class="leg">กดที่แท่งของแต่ละเดือนเพื่อดูสถิติการยืม</div></div></div>`;
+  return h;
+}
+
+function eqGrid(){
+  const q=fq.trim().toLowerCase();
+  const list=S.eq.filter(e=>(fs==='all'||status(e)===fs)&&(!q||(e.id+' '+e.type+' '+e.brand+' '+e.dept+' '+e.sn).toLowerCase().includes(q)));
+  if(!list.length)return '<div class="card mut">ไม่พบเครื่องที่ตรงกับเงื่อนไข</div>';
+  return `<div class="grid eqs">${list.map(e=>{const k=status(e),n=Math.round((e.cal-TODAY)/DAY),o=openTx(e.id);
+    return `<div class="card eq"><div class="eqh"><b class="mono">${e.id}</b>${tag(k)}</div><div>${esc(e.type)}</div>
+    <div class="mut">รุ่น ${esc(e.brand)} · ${e.dept}</div>
+    <div class="mut">สอบเทียบถัดไป ${fd(e.cal)} <span class="${n<0?'bad':''}">${n<0?'(เลยกำหนด)':n<=30?'(อีก '+n+' วัน)':''}</span></div>
+    <div class="mut">PM ถัดไป ${fd(e.pm)} <span class="${e.pm<TODAY?'bad':''}">${e.pm<TODAY?'(เลยกำหนด)':Math.round((e.pm-TODAY)/DAY)<=30?'(อีก '+Math.round((e.pm-TODAY)/DAY)+' วัน)':''}</span></div>
+    ${o?`<div class="mut">ผู้ยืม: ${esc(o.user)} · คืน ${dueTxt(o.due)}</div>`:''}
+    <div class="acts">    ${k==='ok'&&canReturn()?`<button class="btn sm" data-act="goborrow" data-id="${e.id}" type="button">ยืม</button>`:''}
+    ${k==='bor'&&canReturn()?`<button class="btn sm" data-act="goreturn" data-id="${e.id}" type="button">คืน</button>`:''}
+    ${canTech()&&!o?`<button class="btn sm ghost" data-act="rep" data-id="${e.id}" type="button">${e.rep?'ซ่อมเสร็จ':'ส่งซ่อม'}</button>`:''}
+    </div></div>`}).join('')}</div>`;
+}
+function equipView(){
+  const chips=[['all','ทั้งหมด'],['ok','ว่าง'],['bor','ถูกยืม'],['rep','ซ่อม'],['cal','เกินสอบเทียบ'],['pm','เกิน PM']];
+  return `<div class="toolbar"><input type="search" id="fq" placeholder="ค้นหา ID CODE ชื่อ รุ่น แผนก" value="${esc(fq)}" aria-label="ค้นหาเครื่อง">
+   <div class="chips">${chips.map(c=>`<button class="chip" type="button" data-act="fs" data-v="${c[0]}" aria-pressed="${fs===c[0]}">${c[1]}</button>`).join('')}</div></div>
+   <div id="eqg">${eqGrid()}</div>`;
+}
+
+function loanView(){
+  const mine=S.tx.filter(t=>!t.ret&&mineTx(t)).sort((a,b)=>a.due-b.due);
+  return `<div class="card" style="margin-bottom:14px"><h2>ข้อมูลการยืม</h2>
+   <div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(min(100%,200px),1fr));gap:0 14px">
+    <label class="f" for="buser">ชื่อผู้ยืม<input type="text" id="buser" list="bnames" value="${esc(ME())}" placeholder="พิมพ์ชื่อผู้ยืม" maxlength="80" autocomplete="off" required></label>
+    <datalist id="bnames">${borrowerNames().map(n=>`<option value="${esc(n)}">`).join('')}</datalist>
+    <label class="f" for="bdept">แผนกที่ยืม<select id="bdept" ${role==='user'?'disabled':''}>${DEPTS.map(d=>`<option>${d}</option>`).join('')}</select></label>
+    <label class="f" for="bdue">กำหนดคืน<input type="date" id="bdue" value="${ymd(TODAY+3*DAY)}" min="${ymd(TODAY)}" required></label>
+    <label class="f" for="bnote">วัตถุประสงค์ / หมายเหตุ<input type="text" id="bnote" placeholder="เช่น ใช้กับผู้ป่วยเตียง 5"></label>
+   </div><p class="hint" style="margin:0">พิมพ์ชื่อผู้ยืมได้เอง หรือเลือกจากชื่อที่เคยยืม ระบบจะบันทึกชื่อผู้ทำรายการไว้ด้วย</p></div>
+  <section style="margin-bottom:14px"><h2>ขอยืมตามชนิดเครื่อง</h2>
+   <p class="hint">เลือกชนิดเครื่อง แล้วเลือกรุ่นและจำนวนที่ต้องการ กด "ส่งคำขอ" ผู้ดูแลระบบจะได้รับแจ้งเตือน เมื่ออนุมัติระบบจะตัดเครื่องออกจากคลัง และผู้ดูแลจะสแกนจ่ายเครื่องให้ครบตามจำนวน ดูสถานะได้ที่แท็บ "คำขอยืม"</p>${selType!==null?modelCards(selType):typeCards()}</section>
+  <div class="grid two">
+  ${canReturn()?`<div class="card"><details ${prefillBorrow?'open':''}><summary>ยืมโดยสแกน QR หรือพิมพ์ ID CODE</summary>
+   <form id="bf" autocomplete="off">
+    <label class="f" for="bid">ID CODE เครื่อง<input type="text" id="bid" list="ids" value="${esc(prefillBorrow)}" placeholder="พิมพ์หรือสแกน เช่น SYR-002" required></label>
+    <div class="acts" style="margin:0 0 12px"><button type="button" class="btn ghost sm" data-act="scan" data-t="bid">สแกน QR</button></div>
+    <datalist id="ids">${S.eq.map(e=>`<option value="${e.id}">${esc(e.type)}</option>`).join('')}</datalist>
+    <div class="info" id="binfo">ยังไม่ได้เลือกเครื่อง</div>
+    <button class="btn" id="bgo" type="submit" disabled>บันทึกการยืม</button>
+   </form></details></div>`:''}
+  ${canReturn()?`<div class="card"><h2>คืนเครื่อง</h2><p class="hint">พิมพ์หรือสแกน ID CODE ที่ติดบนเครื่อง (เฉพาะผู้ดูแลระบบบันทึกการคืนได้)</p>
+   <form id="rf" autocomplete="off"><label class="f" for="rid">ID CODE เครื่องที่นำมาคืน<input type="text" id="rid" list="rids" value="${esc(prefillReturn)}" placeholder="พิมพ์หรือสแกน เช่น SYR-002" required></label>
+    <datalist id="rids">${mine.map(t=>`<option value="${t.eq}">${esc(byId(t.eq)?.type)} · ${esc(t.user)}</option>`).join('')}</datalist>
+    <div class="acts" style="margin:0 0 12px"><button type="button" class="btn ghost sm" data-act="scan" data-t="rid">สแกน QR</button></div>
+    <div class="info" id="rinfo">ยังไม่ได้ระบุ ID CODE</div>
+    <label class="f" for="rcond">สภาพเครื่องตอนคืน<select id="rcond"><option>ปกติ</option><option>อุปกรณ์ไม่ครบ</option><option>ชำรุด</option></select></label>
+    <label class="f" for="rnote">หมายเหตุ<input type="text" id="rnote" placeholder="เช่น สายชาร์จไม่ครบ"></label>
+    <p class="hint">ถ้าเลือก "ชำรุด" ระบบจะเปลี่ยนสถานะเครื่องเป็น "ซ่อม" และงดให้ยืมทันที</p>
+    <button class="btn" id="rgo" type="submit" disabled>บันทึกการคืน</button></form></div>`:'<p class="hint">การคืนเครื่อง: นำเครื่องมาส่งที่ศูนย์เครื่องมือแพทย์ ผู้ดูแลระบบจะเป็นผู้บันทึกการคืนให้</p>'}</div>`;
+}
+function binfo(){
+  const id=$('#bid').value.trim().toUpperCase(),box=$('#binfo'),go=$('#bgo');
+  const e=byId(id);go.disabled=true;box.className='info';
+  if(!id){box.textContent='ยังไม่ได้เลือกเครื่อง';return}
+  if(!e){box.textContent='ไม่พบ ID CODE นี้ในทะเบียน ตรวจตัวสะกดหรือสแกนใหม่';box.classList.add('blocked');return}
+  const k=status(e),o=openTx(e.id);
+  const head=`<b class="mono">${e.id}</b> · ${esc(e.type)} ${tag(k)}<br><span class="mut">รุ่น ${esc(e.brand)} · เจ้าของ ${e.dept} · สอบเทียบถัดไป ${fd(e.cal)}</span>`;
+  if(k==='ok'){box.classList.add('okbox');box.innerHTML=head+'<br>พร้อมให้ยืม';go.disabled=false}
+  else{box.classList.add('blocked');box.innerHTML=head+'<br><b class="bad">ยืมไม่ได้: '+(k==='bor'?'เครื่องถูกยืมโดย '+esc(o.user):k==='rep'?'เครื่องอยู่ระหว่างซ่อม':k==='pm'?'เครื่องเกินกำหนด PM ต้องให้ช่างทำ PM ก่อน':'เครื่องเกินกำหนดสอบเทียบ ต้องให้ช่างสอบเทียบก่อน')+'</b>'}
+}
+
+function rinfo(){
+  const id=$('#rid').value.trim().toUpperCase(),box=$('#rinfo'),go=$('#rgo');
+  const e=byId(id);go.disabled=true;box.className='info';
+  if(!id){lastAlert='';box.textContent='ยังไม่ได้ระบุ ID CODE';return}
+  if(!e){lastAlert='';box.textContent='ไม่พบ ID CODE นี้ในทะเบียน ตรวจตัวสะกดหรือสแกนใหม่';box.classList.add('blocked');return}
+  const o=openTx(e.id);
+  const head=`<b class="mono">${e.id}</b> · ${esc(e.type)}<br><span class="mut">รุ่น ${esc(e.brand)}</span>`;
+  if(!o)lastAlert='';
+  if(!o){box.classList.add('blocked');box.innerHTML=head+'<br><b class="bad">คืนไม่ได้: เครื่องนี้ไม่ได้ถูกยืมอยู่</b>';return}
+  box.classList.add('okbox');
+  box.innerHTML=head+`<br>ผู้ยืม ${esc(o.user)} · ยืมเมื่อ ${fd(o.b)} · กำหนดคืน ${fd(o.due)}${isOver(o)?' <span class="bad">(เกินกำหนด)</span>':''}`;
+  const mo=maintItems(e).filter(x=>x.lvl!=='ok');
+  if(mo.length){box.innerHTML+='<br>'+mo.map(x=>`<b style="color:${LV[x.lvl][0]}">⚠ ${x.name}: ${LV[x.lvl][1](x)} (ครบกำหนด ${fd(x.due)})</b>`).join('<br>');
+    if(lastAlert!==e.id){lastAlert=e.id;maintModal(e,false)}}
+  else lastAlert=e.id;
+  go.disabled=false;
+}
+
+function histView(){
+  let L=S.tx.filter(mineTx);
+  if(hf==='open')L=L.filter(t=>!t.ret);else if(hf==='over')L=L.filter(isOver);
+  L=L.sort((a,b)=>b.b-a.b).slice(0,80);
+  const chips=[['all','ทั้งหมด'],['open','ยังไม่คืน'],['over','เกินกำหนด']];
+  return `<div class="toolbar"><div class="chips">${chips.map(c=>`<button class="chip" type="button" data-act="hf" data-v="${c[0]}" aria-pressed="${hf===c[0]}">${c[1]}</button>`).join('')}</div>
+   <span class="mut">${role==='user'?'แสดงเฉพาะรายการของคุณ':'แสดงทุกรายการ'} · ล่าสุด ${L.length} รายการ</span></div>
+   <div class="card"><div class="scroll"><table><tr><th>ยืมเมื่อ</th><th>ID CODE</th><th>เครื่อง</th><th>ผู้ยืม</th><th>แผนก</th><th>กำหนดคืน</th><th>คืนเมื่อ</th><th>สภาพ</th></tr>${
+   L.map(t=>`<tr><td class="num">${fd(t.b)} ${ft(t.b)}</td><td class="mono">${t.eq}</td><td>${esc(byId(t.eq)?.type)}</td><td>${esc(t.user)}${t.by&&t.by!==t.user?`<div class="mut">บันทึกโดย ${esc(t.by)}</div>`:''}</td><td>${t.dept}</td><td class="num">${fd(t.due)}</td>
+   <td class="num">${t.ret?fd(t.ret):`<span class="${isOver(t)?'bad':'mut'}">${isOver(t)?'เกินกำหนด':'ยังไม่คืน'}</span>`}</td><td>${esc(t.cond)||'-'}</td></tr>`).join('')||'<tr><td colspan="8" class="mut">ไม่มีรายการ</td></tr>'}</table></div></div>`;
+}
+
+
+/* ---------- ระบบพยาบาลรายแผนก: สถานะและประวัติของแผนกตนเอง ---------- */
+const hand=t=>t.hand!==false;
+function txState(t){
+  const r=t.req&&S.req.find(x=>x.id===t.req);
+  if(r&&r.status==='approved')return ['อนุมัติแล้ว รอผู้ดูแลจ่ายเครื่อง','var(--rep)'];
+  if(r&&waitShip(r))return ['จ่ายแล้ว รอโลจิสติกนำส่ง','var(--bor)'];
+  if(isOver(t))return ['เกินกำหนดคืน','var(--bad)'];
+  return ['อยู่กับแผนก ใช้งานอยู่','var(--ok)'];
+}
+function mineView(){
+  const d=myDept(),open=S.tx.filter(t=>!t.ret&&t.dept===d).sort((a,b)=>a.due-b.due);
+  const act=S.req.filter(r=>r.dept===d&&reqOrd(r)<3).sort((a,b)=>a.created-b.created);
+  const t0=new Date(TODAY).getTime(),tEnd=t0+DAY;
+  const bToday=S.tx.filter(t=>t.dept===d&&hand(t)&&t.b>=t0&&t.b<tEnd).length,rToday=S.tx.filter(t=>t.dept===d&&t.ret&&t.ret>=t0&&t.ret<tEnd).length;
+  const K=[['กำลังยืมอยู่',open.filter(hand).length,'var(--bor)'],['เกินกำหนดคืน',open.filter(isOver).length,'var(--bad)'],['คำขอที่กำลังดำเนินการ',act.length,'var(--rep)'],['ยืมวันนี้',bToday,'var(--pri)'],['คืนวันนี้',rToday,'var(--ok)']];
+  return `<h2>สถานะการยืม–คืนของแผนก ${esc(d)}</h2><p class="hint">อัปเดตอัตโนมัติเมื่อผู้ดูแลหรือโลจิสติกดำเนินการ (เปิดระบบไว้ในเบราว์เซอร์เดียวกัน)</p>
+  <div class="grid kpis">${K.map(k=>`<div class="card k" style="--c:${k[2]}"><div class="n">${k[1]}</div><div class="l">${k[0]}</div></div>`).join('')}</div>
+  <h2 style="margin-top:18px">คำขอยืมล่าสุดที่กำลังดำเนินการ</h2>
+  ${act.length?act.map(reqCard).join(''):'<div class="card mut" style="margin-bottom:12px">ไม่มีคำขอที่กำลังดำเนินการ</div>'}
+  <h2 style="margin-top:18px">เครื่องที่แผนกยืมอยู่ตอนนี้ (${open.length})</h2>
+  <div class="card"><div class="scroll"><table><tr><th>ID CODE</th><th>เครื่อง</th><th>ผู้ยืม</th><th>ยืมเมื่อ</th><th>กำหนดคืน</th><th>สถานะ</th></tr>${
+   open.map(t=>{const e=byId(t.eq)||{},st=txState(t);return `<tr><td class="mono">${t.eq}</td><td>${esc(e.type)}<div class="mut">รุ่น ${esc(e.brand)}</div></td><td>${esc(t.user)}</td><td class="num">${fd(t.b)} ${ft(t.b)}</td><td class="num">${fd(t.due)}<div class="${isOver(t)?'bad':'mut'}">${dueTxt(t.due)}</div></td><td><span class="tag" style="background:${st[1]}">${st[0]}</span></td></tr>`}).join('')||'<tr><td colspan="6" class="mut">ตอนนี้แผนกไม่มีเครื่องที่ยืมค้างอยู่</td></tr>'}</table></div></div>`;
+}
+function dhistView(){
+  const d=myDept(),ev=[];
+  S.tx.filter(t=>t.dept===d&&hand(t)).forEach(t=>{ev.push({at:t.b,k:'ยืม',t});if(t.ret)ev.push({at:t.ret,k:'คืน',t})});
+  const days={};ev.forEach(e=>{(days[ymd(e.at)]=days[ymd(e.at)]||[]).push(e)});
+  const keys=Object.keys(days).sort().reverse().slice(0,30);
+  const body=keys.map(k=>{
+    const L=days[k].sort((a,b)=>b.at-a.at),nb=L.filter(e=>e.k==='ยืม').length,nr=L.length-nb;
+    return `<div class="card" style="margin-bottom:12px"><div class="eqh"><b>${fd(L[0].at)}</b><span><span class="tag" style="background:var(--bor)">ยืม ${nb} เครื่อง</span> <span class="tag" style="background:var(--ok)">คืน ${nr} เครื่อง</span></span></div>
+    <div class="scroll"><table><tr><th>เวลา</th><th>รายการ</th><th>ID CODE</th><th>เครื่อง</th><th>ผู้ยืม</th></tr>${L.map(e=>{const m=byId(e.t.eq)||{};return `<tr><td class="num">${ft(e.at)}</td><td><b class="${e.k==='คืน'?'':'bad'}" style="${e.k==='คืน'?'color:var(--ok)':'color:var(--bor)'}">${e.k}</b></td><td class="mono">${e.t.eq}</td><td>${esc(m.type)} <span class="mut">รุ่น ${esc(m.brand)}</span></td><td>${esc(e.t.user)}</td></tr>`}).join('')}</table></div></div>`}).join('');
+  return `<h2>ประวัติการยืม–คืนของแผนก ${esc(d)}</h2><p class="hint">สรุปรายวัน ว่ายืมและคืนไปกี่เครื่อง เครื่องไหนบ้าง (ย้อนหลัง 30 วันที่มีรายการ)</p>${body||'<div class="card mut">ยังไม่มีประวัติการยืม–คืน</div>'}`;
+}
+
+/* ---------- shell ---------- */
+const tabsFor=()=>{
+  if(role==='user')return [['mine','สถานะแผนก'],['loan','ยืม–คืน'],['req','คำขอยืม'],['dhist','ประวัติแผนก']];
+  if(role==='log')return [['deliver','ส่งของ']];
+  if(role==='tech')return [['dash','ภาพรวม'],['maint','CAL/PM เกินรอบ'],['hist','ประวัติ'],['equip','เครื่องมือ']];
+  return [['dash','ภาพรวม'],['equip','เครื่องมือ'],['loan','ยืม–คืน'],['req','คำขอยืม'],['maint','CAL/PM เกินรอบ'],['hist','ประวัติ']];
+};
+const firstTab=()=>tabsFor()[0][0];
+function badgeOf(k){
+  if(k==='req')return S.req.filter(r=>reqOrd(r)<3&&mineReq(r)).length;
+  if(k==='deliver')return S.req.filter(waitShip).length;
+  if(k==='maint')return overdueList().filter(e=>!openTx(e.id)).length;
+  return 0;
+}
+function renderNav(){
+  $('#nav').innerHTML=tabsFor().map(t=>{const n=badgeOf(t[0]);return `<button role="tab" type="button" data-act="tab" data-v="${t[0]}" aria-selected="${tab===t[0]}">${t[1]}${n?` <span class="tag" style="background:var(--bad);margin-left:4px">${n}</span>`:''}</button>`}).join('');
+}
+function render(){
+  if(!tabsFor().some(t=>t[0]===tab))tab=firstTab();
+  renderNav();
+  $('#view').innerHTML=tab==='mine'&&role==='user'?mineView():tab==='dhist'&&role==='user'?dhistView():tab==='deliver'&&canLog()?deliverView():tab==='dash'?dash():tab==='equip'?equipView():tab==='loan'?loanView():tab==='req'?reqView():tab==='maint'&&canTech()?maintView():histView();
+  $('#reset').hidden=role!=='admin';
+  if(tab==='equip')$('#fq').oninput=e=>{fq=e.target.value;$('#eqg').innerHTML=eqGrid()};
+  if(tab==='loan'){
+    if($('#bf')){$('#bid').oninput=binfo;binfo();$('#bf').onsubmit=doBorrow}
+    if($('#rf')){$('#rf').onsubmit=doReturn;$('#rid').oninput=rinfo;rinfo()}
+    if(LF){$('#buser').value=LF.u;$('#bdept').value=LF.d;$('#bdue').value=LF.due;$('#bnote').value=LF.n;LF=null}else $('#bdept').value=myDept()||DEPTS[0];
+  }
+  prefillBorrow='';prefillReturn='';
+}
+function doBorrow(ev){
+  ev.preventDefault();
+  const e=byId($('#bid').value.trim().toUpperCase());
+  if(!e||status(e)!=='ok'){binfo();return}
+  const due=new Date($('#bdue').value+'T00:00:00').getTime();
+  if(isNaN(due)||due<TODAY){toast('กำหนดคืนต้องไม่เป็นวันที่ผ่านมาแล้ว');return}
+  const user=$('#buser').value.trim();
+  if(!user){toast('กรอกชื่อผู้ยืมก่อน');$('#buser').focus();return}
+  S.tx.push({id:nextId(),eq:e.id,user,by:ME(),dept:$('#bdept').value,b:Date.now(),due,ret:null,cond:'',note:$('#bnote').value.trim()});
+  save();beep('loan');toast(`บันทึกการยืม ${e.id} แล้ว กำหนดคืน ${fd(due)}`);render();
+}
+function doReturn(ev){
+  ev.preventDefault();
+  if(!canReturn()){toast('เฉพาะผู้ดูแลระบบที่บันทึกการคืนได้');return}
+  const e=byId($('#rid').value.trim().toUpperCase()),t=e&&openTx(e.id);
+  if(!t){rinfo();return}
+  if(t.req&&t.hand===false){toast(`${t.eq} ยังไม่ได้ส่งมอบ (คำขอ ${t.req}) ให้ยกเลิกการอนุมัติที่แท็บคำขอยืม`);beep('err');return}
+  t.ret=Date.now();t.rby=ME();t.cond=$('#rcond').value;t.note=$('#rnote').value.trim();
+  let m=`บันทึกการคืน ${t.eq} แล้ว`;
+  if(t.cond==='ชำรุด'&&e){e.rep=true;m+=' เครื่องถูกส่งซ่อมและงดให้ยืม'}
+  save();toast(m);lastAlert='';render();
+  if(e)maintModal(e,true);
+}
+function qrModal(id){
+  let svg='';try{const q=qrcode(0,'H');q.addData(id);q.make();svg=q.createSvgTag({cellSize:4,margin:0,scalable:true})}catch(e){svg='<span style="color:#000;line-height:1.4">สร้าง QR ไม่สำเร็จ</span>'}
+  const e=byId(id);const m=$('#modal');
+  m.innerHTML=`<div class="mbox" role="dialog" aria-label="QR Code ${id}"><div class="qrbox">${svg}</div><h2 class="mono" style="margin:12px 0 2px;font-size:18px">${id}</h2><div class="mut">${esc(e.type)} · ${esc(e.brand)}</div>
+  <p class="hint" style="margin-top:10px">QR เก็บเฉพาะ ID CODE ของเครื่อง ระดับแก้ไขข้อผิดพลาด H รองรับสติกเกอร์เปื้อนหรือสึก</p><button class="btn" type="button" data-act="close" autofocus>ปิด</button></div>`;
+  m.hidden=false;
+}
+document.addEventListener('click',ev=>{
+  if(ev.target.id==='modal'){closeModal();return}
+  const b=ev.target.closest('[data-act]');if(!b)return;
+  const a=b.dataset.act,v=b.dataset.v,id=b.dataset.id;
+  if(a==='tab'){tab=v;render()}
+  else if(a==='fs'){fs=v;render()}
+  else if(a==='hf'){hf=v;render()}
+  else if(a==='qr')qrModal(id);
+  else if(a==='close')closeModal();
+  else if(a==='stat')statModal(b.dataset.k,v);
+  else if(a==='scan')startScan(b.dataset.t);
+  else if(a==='goborrow'){prefillBorrow=id;tab='loan';render();window.scrollTo(0,0)}
+  else if(a==='goreturn'){prefillReturn=id;tab='loan';render();window.scrollTo(0,0)}
+  else if(a==='seltype'){keepForm();selType=+b.dataset.i;render()}
+  else if(a==='back'){keepForm();selType=null;render()}
+  else if(a==='phdel'){if(!canTech())return;const t=TYPES[+b.dataset.ti];keepForm();delete S.photos[t.name+'|'+t.models[+b.dataset.mi][0]];save();render();toast('ลบรูปแล้ว')}
+  else if(a==='qty'){const ti=+b.dataset.ti,mi=+b.dataset.mi,k=ti+'-'+mi,s=modelStats(ti)[mi];qty[k]=Math.max(1,Math.min(s.ok,(qty[k]||1)+ +b.dataset.d));
+    const st=b.closest('.step'),bs=st.querySelectorAll('button');st.querySelector('output').textContent=qty[k];bs[0].disabled=qty[k]<=1;bs[1].disabled=qty[k]>=s.ok}
+  else if(a==='bt')confirmRequest(+b.dataset.ti,+b.dataset.mi);
+  else if(a==='bconfirm'){closeModal();createRequest(+b.dataset.ti,+b.dataset.mi)}
+  else if(a==='gotoreq'){closeModal();tab='req';render();window.scrollTo(0,0)}
+  else if(a==='approve')approveReq(id);
+  else if(a==='reject')rejectReq(id);
+  else if(a==='unapprove')unapproveReq(id);
+  else if(a==='reroll')rerollReq(id);
+  else if(a==='dispatch')dispatchReq(id);
+  else if(a==='shipped')shipReq(id);
+  else if(a==='viewphoto')viewPhoto(id);
+  else if(a==='mfix')fixMaint(id);
+  else if(a==='cal'){const e=byId(id);e.calLast=Date.now();e.cal=addMonths(TODAY,12);save();toast(`บันทึกสอบเทียบ ${id} แล้ว ครบกำหนดครั้งถัดไป ${fd(e.cal)}`);render()}
+  else if(a==='pm'){const e=byId(id);e.pmLast=Date.now();e.pm=addMonths(TODAY,6);save();toast(`บันทึก PM ${id} แล้ว ครบกำหนดครั้งถัดไป ${fd(e.pm)}`);render()}
+  else if(a==='rep'){const e=byId(id);e.rep=!e.rep;save();toast(e.rep?`${id} ส่งซ่อมแล้ว`:`${id} ซ่อมเสร็จ พร้อมใช้งาน`);render()}
+});
+document.addEventListener('keydown',e=>{if(e.key==='Escape')closeModal();
+  if(e.key==='Enter'&&e.target.classList&&e.target.classList.contains('aid')){e.preventDefault();apprInput(e.target,true)}});
+document.addEventListener('keydown',e=>{if((e.key==='Enter'||e.key===' ')&&e.target.getAttribute&&e.target.getAttribute('role')==='button'&&e.target.dataset.act){e.preventDefault();e.target.click()}});
+document.addEventListener('input',e=>{if(e.target.classList&&e.target.classList.contains('aid'))apprInput(e.target,false)});
+/* รับแจ้งเตือนข้ามแท็บ/หน้าต่าง (เบราว์เซอร์เดียวกัน): พยาบาลส่งคำขอ → ผู้ดูแลได้ยินเสียง, ผู้ดูแลอนุมัติ → พยาบาลได้ยินเสียง */
+window.addEventListener('storage',ev=>{
+  if(ev.key!==KEY||!cur)return;
+  const nw=load();if(!nw)return;
+  const old=Object.fromEntries((S.req||[]).map(r=>[r.id,stKey(r)])),oldTx=new Set(S.tx.map(t=>t.id));
+  S=nw;fixS();
+  let changed=false;
+  if(canReturn()){
+    const nr=S.req.filter(r=>r.status==='pending'&&!(r.id in old));
+    const nt=S.tx.filter(t=>!t.ret&&!oldTx.has(t.id));
+    const ns=S.req.filter(r=>r.shipAt&&old[r.id]&&old[r.id]!=='shipped');
+    if(ns.length){beep('ok');toast(`✅ โลจิสติกส่งเครื่องสำเร็จ ${ns[0].id} ถึง ${ns[0].dept}`);changed=true}
+    else if(nr.length){beep('new');toast(`🔔 มีคำขอยืมใหม่ ${nr[0].dept}: ${nr[0].items.map(i=>itName(i)+' × '+i.qty).join(', ')}${nr.length>1?` และอีก ${nr.length-1} รายการ`:''}`);changed=true}
+    else if(nt.length){beep('loan');const e0=byId(nt[0].eq);toast(`🔔 มีรายการยืมใหม่ ${nt.length} เครื่อง · ${nt[0].dept}: ${nt[0].eq}${e0?' ('+e0.type+' รุ่น '+e0.brand+')':''}`);changed=true}
+  }else if(role==='log'){
+    const nd=S.req.filter(waitShip).filter(r=>old[r.id]!=='done');
+    if(nd.length){beep('new');toast(`🔔 มีงานส่งเครื่องใหม่ ${nd[0].dept} (${nd[0].id})`);changed=true}
+  }else if(role==='user'){
+    const ch=S.req.filter(r=>mineReq(r)&&r.id in old&&old[r.id]!==stKey(r));
+    if(ch.length){beep(stKey(ch[0])==='rejected'?'err':'ok');toast(stKey(ch[0])==='shipped'?`✅ ส่งเครื่องสำเร็จ: ${ch[0].id} ถึง ${ch[0].dept} แล้ว`:`คำขอ ${ch[0].id}: ${RS[stKey(ch[0])][0]}`);changed=true}
+  }
+  const typing=document.activeElement&&document.activeElement.classList&&document.activeElement.classList.contains('aid');
+  if(!$('#modal').hidden||typing||tab==='loan'||tab==='equip'){renderNav()}
+  else if(tab==='req'||tab==='mine'||tab==='dhist'||tab==='deliver'||tab==='dash'||changed||tab==='maint'||tab==='hist')render();
+  else renderNav();
+});
+/* ---------- ยืมตามชนิดเครื่อง ---------- */
+function statOf(u){const c=k=>u.filter(e=>status(e)===k).length;return {total:u.length,ok:c('ok'),bor:c('bor'),bad:c('rep')+c('cal')+c('pm')}}
+function typeStats(){return TYPES.map(t=>({name:t.name,...statOf(S.eq.filter(e=>e.type===t.name))}))}
+function modelStats(ti){const t=TYPES[ti];return t.models.map(([m])=>({model:m,...statOf(S.eq.filter(e=>e.type===t.name&&e.brand===m))}))}
+function typeCards(){
+  return `<div class="grid types">`+typeStats().map((s,i)=>{
+    const cls=s.ok===0?'out':s.ok<=1?'low':'';
+    return `<div class="card tc ${cls}"><b>${esc(s.name)}</b>
+     <div class="big">${s.ok}<small> / ${s.total} เครื่อง ว่างในคลัง</small></div>
+     <div class="mut">${TYPES[i].models.length} รุ่น · ถูกยืม ${s.bor} · ซ่อม/เกินรอบ ${s.bad}</div>
+     <div class="acts" style="align-items:center"><button class="btn sm" type="button" data-act="seltype" data-i="${i}">เลือกรุ่น ›</button></div></div>`}).join('')+`</div>`;
+}
+/* ---------- รูปเครื่องของแต่ละรุ่น (เพิ่มได้เฉพาะช่าง/ผู้ดูแล, ย่อรูปก่อนเก็บ) ---------- */
+function readImage(f,max,q){return new Promise((res,rej)=>{
+  const rd=new FileReader();rd.onerror=()=>rej(new Error('read'));
+  rd.onload=()=>{const im=new Image();im.onerror=()=>rej(new Error('img'));
+    im.onload=()=>{const k=Math.min(1,max/Math.max(im.width,im.height)),cv=document.createElement('canvas');
+      cv.width=Math.max(1,Math.round(im.width*k));cv.height=Math.max(1,Math.round(im.height*k));
+      const cx=cv.getContext('2d');cx.fillStyle='#fff';cx.fillRect(0,0,cv.width,cv.height);cx.drawImage(im,0,0,cv.width,cv.height);
+      res(cv.toDataURL('image/jpeg',q))};
+    im.src=rd.result};
+  rd.readAsDataURL(f)})}
+/* ถ่ายรูปเครื่องที่นำส่ง (โลจิสติก) ก่อนกดยืนยันส่งสำเร็จ */
+async function handleShipPhoto(inp){
+  const f=inp.files&&inp.files[0],r=S.req.find(x=>x.id===inp.dataset.id);
+  if(!f||!r||!canLog()||!waitShip(r))return;
+  if(!/^image\//.test(f.type)){toast('เลือกไฟล์รูปภาพเท่านั้น');inp.value='';return}
+  try{
+    const url=await readImage(f,900,.75),old=r.shipDraft;
+    r.shipDraft=url;r.shipDraftAt=Date.now();
+    if(!save()){if(old)r.shipDraft=old;else delete r.shipDraft;toast('พื้นที่เก็บข้อมูลในเบราว์เซอร์เต็ม ลองถ่ายรูปใหม่อีกครั้ง');return}
+    beep('scan');render();toast('บันทึกรูปแล้ว กดยืนยันส่งเครื่องสำเร็จได้');
+  }catch(e){toast('เปิดรูปนี้ไม่ได้ ลองถ่ายใหม่')}
+}
+document.addEventListener('change',e=>{if(e.target.classList&&e.target.classList.contains('shipin'))handleShipPhoto(e.target)});
+const proofImg=(r,u)=>`<button type="button" class="clk proof" data-act="viewphoto" data-id="${r.id}" title="กดเพื่อดูรูปใหญ่" style="display:block;width:100%"><div class="mimg"><img src="${u}" alt="รูปเครื่องมือแพทย์ที่นำส่ง ${r.id}"></div></button>`;
+function viewPhoto(id){
+  const r=S.req.find(x=>x.id===id),u=r&&(r.shipPhoto||r.shipDraft);if(!u)return;
+  const m=$('#modal');
+  m.innerHTML=`<div class="mbox" role="dialog" aria-label="รูปหลักฐานการนำส่ง" style="max-width:560px;max-height:92vh;overflow:auto"><h2 style="font-size:17px;margin:0 0 6px">รูปหลักฐานการนำส่ง ${r.id}</h2>
+  <img src="${u}" alt="รูปเครื่องมือแพทย์ที่นำส่ง ${r.id}" style="width:100%;border-radius:8px">
+  <div class="mut" style="margin:6px 0 10px">${esc(r.dept)}${r.shipAt?` · ส่งสำเร็จ ${fd(r.shipAt)} ${ft(r.shipAt)} โดย ${esc(r.shipBy)}`:''}</div><button class="btn" type="button" data-act="close" autofocus>ปิด</button></div>`;
+  m.hidden=false;
+}
+function handlePhoto(inp){
+  const f=inp.files&&inp.files[0];if(!f||!canTech())return;
+  if(!/^image\//.test(f.type)){toast('เลือกไฟล์รูปภาพเท่านั้น');inp.value='';return}
+  const t=TYPES[+inp.dataset.ti],key=t.name+'|'+t.models[+inp.dataset.mi][0];
+  const rd=new FileReader();
+  rd.onerror=()=>toast('อ่านไฟล์รูปไม่ได้');
+  rd.onload=()=>{const im=new Image();
+    im.onerror=()=>toast('เปิดรูปนี้ไม่ได้ ลองไฟล์ JPG หรือ PNG');
+    im.onload=()=>{const M=480,k=Math.min(1,M/Math.max(im.width,im.height)),cv=document.createElement('canvas');
+      cv.width=Math.max(1,Math.round(im.width*k));cv.height=Math.max(1,Math.round(im.height*k));
+      const cx=cv.getContext('2d');cx.fillStyle='#fff';cx.fillRect(0,0,cv.width,cv.height);cx.drawImage(im,0,0,cv.width,cv.height);
+      const old=S.photos[key];S.photos[key]=cv.toDataURL('image/jpeg',.82);
+      if(!save()){if(old)S.photos[key]=old;else delete S.photos[key];toast('พื้นที่เก็บข้อมูลในเบราว์เซอร์เต็ม ลองใช้รูปที่เล็กลง');return}
+      keepForm();render();toast(`บันทึกรูป ${t.name} รุ่น ${key.split('|')[1]} แล้ว`)};
+    im.src=rd.result};
+  rd.readAsDataURL(f);
+}
+document.addEventListener('change',e=>{if(e.target.classList&&e.target.classList.contains('phin'))handlePhoto(e.target)});
+
+function modelCards(ti){
+  const t=TYPES[ti];
+  return `<div class="acts" style="margin:0 0 10px;align-items:center"><button class="btn ghost sm" type="button" data-act="back">← กลับ</button><b style="font-size:17px">${esc(t.name)}</b><span class="mut">เลือกรุ่นที่ต้องการยืม</span></div>
+  <div class="grid types">`+modelStats(ti).map((s,mi)=>{
+    const k=ti+'-'+mi,q=Math.min(qty[k]||1,Math.max(s.ok,1));qty[k]=q;
+    const cls=s.ok===0?'out':s.ok<=1?'low':'';
+    const pk=t.name+'|'+s.model,img=S.photos[pk];
+    const pid='ph_'+ti+'_'+mi;
+    return `<div class="card tc ${cls}"><div class="mimg">${img?`<img src="${img}" alt="รูปเครื่อง ${esc(t.name)} รุ่น ${esc(s.model)}" loading="lazy">`:'<span>ยังไม่มีรูป</span>'}</div>
+     ${canTech()?`<div class="acts" style="margin:0"><label class="btn ghost sm" for="${pid}" style="cursor:pointer">${img?'เปลี่ยนรูป':'เพิ่มรูป'}</label><input type="file" accept="image/*" class="phin" id="${pid}" data-ti="${ti}" data-mi="${mi}" style="position:absolute;left:-9999px">${img?`<button type="button" class="btn ghost sm" data-act="phdel" data-ti="${ti}" data-mi="${mi}">ลบรูป</button>`:''}</div>`:''}
+     <b>${mi+1}) รุ่น ${esc(s.model)}</b>
+     <div class="big">${s.ok}<small> / ${s.total} เครื่อง ว่างในคลัง</small></div>
+     <div class="mut">ถูกยืม ${s.bor} · ซ่อม/เกินรอบ ${s.bad}</div>
+     ${s.ok===0?'<div class="bad">ไม่มีเครื่องว่าง</div>':s.ok===1?'<div style="color:var(--rep);font-size:13px">เหลือเครื่องสุดท้าย</div>':''}
+     <div class="acts" style="align-items:center"><div class="step"><button type="button" data-act="qty" data-ti="${ti}" data-mi="${mi}" data-d="-1" aria-label="ลดจำนวน" ${q<=1||s.ok===0?'disabled':''}>−</button><output>${s.ok===0?0:q}</output><button type="button" data-act="qty" data-ti="${ti}" data-mi="${mi}" data-d="1" aria-label="เพิ่มจำนวน" ${q>=s.ok?'disabled':''}>+</button></div>
+     <button class="btn sm" type="button" data-act="bt" data-ti="${ti}" data-mi="${mi}" ${s.ok===0?'disabled':''}>ส่งคำขอ</button></div></div>`}).join('')+`</div>`;
+}
+const ik=it=>it.type+'|'+(it.model||'');
+const itEq=it=>S.eq.filter(e=>e.type===it.type&&(!it.model||e.brand===it.model));
+const itName=it=>it.type+(it.model?' รุ่น '+it.model:'');
+/* ---------- เสียงแจ้งเตือน ---------- */
+let AC=null,sndOn=true;
+try{sndOn=localStorage.getItem('medloan-snd')!=='0'}catch(e){}
+function updSnd(){const b=$('#snd');if(b){b.textContent=sndOn?'🔔 เสียง: เปิด':'🔕 เสียง: ปิด';b.setAttribute('aria-pressed',sndOn)}}
+const unlockAudio=()=>{try{AC=AC||new(window.AudioContext||window.webkitAudioContext)();if(AC.state==='suspended')AC.resume()}catch(e){}};
+['pointerdown','keydown'].forEach(n=>document.addEventListener(n,unlockAudio,{passive:true}));
+function beep(kind){
+  try{if(!sndOn)return;unlockAudio();if(!AC)return;
+    const seqs={loan:[[523,0,.16],[659,.18,.16],[784,.36,.16],[1047,.54,.32]],new:[[880,0,.22],[1175,.25,.22],[880,.5,.22],[1175,.75,.3]],ok:[[660,0,.15],[880,.17,.28]],scan:[[1000,0,.09]],err:[[220,0,.25],[170,.27,.3]]};
+    (seqs[kind]||seqs.ok).forEach(([f,t,d])=>{const o=AC.createOscillator(),g=AC.createGain(),t0=AC.currentTime+t;
+      o.type='sine';o.frequency.value=f;o.connect(g);g.connect(AC.destination);
+      g.gain.setValueAtTime(.0001,t0);g.gain.exponentialRampToValueAtTime(.3,t0+.02);g.gain.exponentialRampToValueAtTime(.0001,t0+d);
+      o.start(t0);o.stop(t0+d+.02)})}catch(e){}
+}
+const shuffle=a=>{a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
+
+/* ---------- คำขอยืม (พยาบาลส่งคำขอ → ผู้ดูแลอนุมัติ → สแกนจ่ายเครื่อง) ---------- */
+const RS={pending:['ส่งคำขอสำเร็จ · กำลังดำเนินการ','var(--rep)'],approved:['อนุมัติแล้ว · ตัดยอดคลังสำเร็จ · รอสแกนจ่ายเครื่อง','var(--bor)'],done:['จ่ายเครื่องแล้ว · รอโลจิสติกนำส่ง','var(--bor)'],shipped:['ส่งเครื่องสำเร็จ ถึงแผนกแล้ว','var(--ok)'],rejected:['ไม่อนุมัติ','var(--bad)']};
+const stKey=r=>r.status==='done'&&r.shipAt?'shipped':r.status;
+const waitShip=r=>r.status==='done'&&!r.shipAt;
+const reqOrd=r=>r.status==='pending'?0:r.status==='approved'?1:waitShip(r)?2:3;
+const rtag=k=>`<span class="tag" style="background:${RS[k][1]}">${RS[k][0]}</span>`;
+const reqQty=r=>r.items.reduce((a,i)=>a+i.qty,0);
+const reqScan=r=>r.items.reduce((a,i)=>a+Math.min(i.qty,(r.scan[ik(i)]||[]).length),0);
+let apprMsg={};
+function confirmRequest(ti,mi){
+  const t=TYPES[ti],s=modelStats(ti)[mi],k=ti+'-'+mi,n=Math.min(qty[k]||1,s.ok);
+  const due=new Date($('#bdue').value+'T00:00:00').getTime(),user=$('#buser').value.trim();
+  if(isNaN(due)||due<TODAY){toast('กำหนดคืนต้องไม่เป็นวันที่ผ่านมาแล้ว');return}
+  if(!user){toast('กรอกชื่อผู้ยืมก่อน');return}
+  if(n<1){toast('ไม่มีเครื่องว่างแล้ว');render();return}
+  const dept=role==='user'?myDept():$('#bdept').value,note=$('#bnote').value.trim();
+  const m=$('#modal');
+  m.innerHTML=`<div class="mbox" role="dialog" aria-label="ยืนยันการยืมเครื่อง"><h2 style="font-size:18px;margin:0 0 8px">ยืนยันการยืมเครื่อง</h2>
+  <div class="info" style="text-align:left"><b>${esc(t.name)} รุ่น ${esc(s.model)}</b> × ${n} เครื่อง<br><span class="mut">แผนก ${esc(dept)} · ผู้ยืม ${esc(user)}<br>กำหนดคืน ${fd(due)}${note?'<br>หมายเหตุ: '+esc(note):''}</span></div>
+  <p class="hint" style="margin:10px 0 12px">ตรวจสอบรายการให้ถูกต้อง กด "ยืนยันการยืม" เพื่อส่งคำขอไปยังผู้ดูแลระบบ หรือกด "ยกเลิก" เพื่อกลับไปแก้ไข</p>
+  <div class="acts" style="justify-content:center"><button class="btn" type="button" data-act="bconfirm" data-ti="${ti}" data-mi="${mi}" autofocus>ยืนยันการยืม</button><button class="btn ghost" type="button" data-act="close">ยกเลิก</button></div></div>`;
+  m.hidden=false;
+}
+function createRequest(ti,mi){
+  const t=TYPES[ti],s=modelStats(ti)[mi],k=ti+'-'+mi,n=Math.min(qty[k]||1,s.ok);
+  const due=new Date($('#bdue').value+'T00:00:00').getTime(),user=$('#buser').value.trim();
+  if(isNaN(due)||due<TODAY){toast('กำหนดคืนต้องไม่เป็นวันที่ผ่านมาแล้ว');return}
+  if(!user){toast('กรอกชื่อผู้ยืมก่อน');return}
+  if(n<1){toast('ไม่มีเครื่องว่างแล้ว');render();return}
+  const r={id:'R'+String(S.rn++).padStart(4,'0'),user,by:ME(),dept:role==='user'?myDept():$('#bdept').value,created:Date.now(),due,note:$('#bnote').value.trim(),items:[{type:t.name,model:s.model,qty:n}],status:'pending',res:{},scan:{}};
+  S.req.push(r);save();qty[k]=1;LF=null;beep('ok');render();sentModal(r);
+}
+function sentModal(r){
+  const m=$('#modal');
+  m.innerHTML=`<div class="mbox" role="dialog" aria-label="ส่งคำขอสำเร็จ"><div style="font-size:36px;line-height:1">✅</div><h2 style="font-size:17px;margin:6px 0 4px">ส่งคำขอยืมสำเร็จ</h2>
+  <div style="margin:6px 0">${rtag('pending')}</div><div class="mono"><b>${r.id}</b></div>
+  <div style="margin:6px 0">${r.items.map(i=>`${esc(itName(i))} × ${i.qty} เครื่อง`).join('<br>')}</div><div class="mut">${esc(r.dept)} · กำหนดคืน ${fd(r.due)}</div>
+  <p class="hint" style="margin:10px 0 12px">ผู้ดูแลระบบได้รับแจ้งเตือนแล้ว เมื่ออนุมัติ ระบบจะตัดเครื่องออกจากคลังและแจ้งสถานะให้ทราบ</p>
+  <div class="acts" style="justify-content:center"><button class="btn" type="button" data-act="gotoreq" autofocus>ดูสถานะคำขอ</button><button class="btn ghost" type="button" data-act="close">ตกลง</button></div></div>`;
+  m.hidden=false;
+}
+function apprPanel(r){
+  const done=reqScan(r)===reqQty(r);
+  const rows=r.items.map(it=>{const sc=r.scan[ik(it)]||[],rs=r.res[ik(it)]||[];
+    return `<div style="margin:8px 0"><div class="eqh"><b>${esc(itName(it))}</b><span class="tag" style="background:${sc.length===it.qty?'var(--ok)':'var(--rep)'}">${sc.length}/${it.qty}</span></div>
+    <ul class="pick" style="justify-content:flex-start">${rs.map(id=>{const ok=sc.includes(id);return `<li class="tag mono" style="${ok?'background:var(--ok)':'background:transparent;color:var(--tx);border:1px dashed var(--mut)'}">${ok?'✓ ':''}${id}</li>`}).join('')}</ul></div>`}).join('');
+  const m=apprMsg[r.id];
+  return `<div class="info" style="margin-top:10px"><b>สแกนจ่ายเครื่องให้ ${esc(r.dept)}</b><div class="mut">ระบบสุ่มรหัสเครื่องให้แล้วและตัดออกจากคลังแล้ว (กรอบเส้นประ) สแกน QR หรือพิมพ์ ID CODE ของเครื่องที่หยิบจริงจนครบจำนวน หากหยิบเครื่องอื่นชนิดเดียวกัน ระบบจะสลับรหัสให้</div>${rows}
+   <label class="f" for="aid_${r.id}">ID CODE เครื่องที่สแกน<input type="text" class="aid" id="aid_${r.id}" data-rid="${r.id}" autocapitalize="characters" autocomplete="off" placeholder="พิมพ์หรือสแกน เช่น INF-002"></label>
+   <div class="hint" id="am_${r.id}" style="min-height:18px;${m&&!m.ok?'color:var(--bad);font-weight:700':''}">${m?esc(m.text):''}</div>
+   <div class="acts"><button type="button" class="btn ghost sm" data-act="scan" data-t="aid_${r.id}">สแกน QR</button><button type="button" class="btn ghost sm" data-act="reroll" data-id="${r.id}">สุ่มรหัสใหม่</button><button type="button" class="btn ghost sm" data-act="unapprove" data-id="${r.id}">ยกเลิกการอนุมัติ</button></div>
+   <div class="acts"><button type="button" class="btn" data-act="dispatch" data-id="${r.id}" ${done?'':'disabled'}>ยืนยันส่งมอบ ${reqScan(r)}/${reqQty(r)}</button></div></div>`;
+}
+function reqCard(r){
+  const items=r.items.map(i=>`${esc(itName(i))} × ${i.qty}`).join(', ');
+  let body='';
+  if(r.status==='pending'){
+    if(canReturn()){
+      const lack=r.items.some(it=>itEq(it).filter(e=>status(e)==='ok').length<it.qty);
+      body=`<div class="mut">${r.items.map(it=>{const av=itEq(it).filter(e=>status(e)==='ok').length;return `คลังว่าง ${esc(itName(it))} ${av} เครื่อง${av<it.qty?' <b class="bad">(ไม่พอ)</b>':` → หลังอนุมัติเหลือ ${av-it.qty}`}`}).join('<br>')}</div>
+      <div class="acts"><button class="btn sm" type="button" data-act="approve" data-id="${r.id}" ${lack?'disabled':''}>อนุมัติคำขอ</button><button class="btn sm ghost" type="button" data-act="reject" data-id="${r.id}">ไม่อนุมัติ</button></div>`;
+    }else body='<div class="mut">รอผู้ดูแลระบบตรวจสอบและอนุมัติ</div>';
+  }else if(r.status==='approved'){
+    body=canReturn()?apprPanel(r):`<div class="mut">ตัดยอดคลังแล้ว รอผู้ดูแลระบบสแกนจ่ายเครื่อง (${reqScan(r)}/${reqQty(r)})</div>`;
+  }else if(r.status==='done'){
+    body=`<ul class="pick" style="justify-content:flex-start">${r.items.flatMap(it=>r.scan[ik(it)]||[]).map(id=>`<li class="tag mono" style="background:var(--pri);color:var(--onpri)">${id}</li>`).join('')}</ul><div class="mut">ผู้ดูแลจ่ายเครื่อง ${fd(r.doneAt)} ${ft(r.doneAt)} โดย ${esc(r.doneBy)}</div>${r.shipAt?`<div class="info" style="margin-top:8px"><b>✓ ส่งเครื่องสำเร็จ</b> ถึง ${esc(r.dept)} เมื่อ ${fd(r.shipAt)} ${ft(r.shipAt)} โดย ${esc(r.shipBy)}</div>${r.shipPhoto?proofImg(r,r.shipPhoto):''}`:`<div class="mut" style="margin-top:6px">🚚 รอโลจิสติกนำส่งไปที่ ${esc(r.dept)}</div>`}`;
+  }
+  return `<div class="card" style="margin-bottom:12px"><div class="eqh"><b class="mono">${r.id}</b>${rtag(stKey(r))}</div>
+   <div><b>${items}</b></div><div class="mut">${esc(r.dept)} · ผู้ยืม ${esc(r.user)} · ส่งเมื่อ ${fd(r.created)} ${ft(r.created)} · กำหนดคืน ${fd(r.due)}</div>${r.note?`<div class="mut">หมายเหตุ: ${esc(r.note)}</div>`:''}${body}</div>`;
+}
+function reqView(){
+  const own=mineReq;
+  const ord=reqOrd;
+  const L=S.req.filter(own).sort((a,b)=>ord(a)-ord(b)||(ord(a)<3?a.created-b.created:b.created-a.created));
+  const act=L.filter(r=>ord(r)<3),old=L.filter(r=>ord(r)===3).slice(0,20);
+  return `<h2>${role==='user'?'คำขอยืมของฉัน':'คำขอยืมทั้งหมด'}</h2>
+   ${act.length?act.map(reqCard).join(''):'<div class="card mut" style="margin-bottom:12px">ไม่มีคำขอที่กำลังดำเนินการ</div>'}
+   ${old.length?`<h2 style="margin-top:18px">ดำเนินการเสร็จแล้ว</h2>${old.map(reqCard).join('')}`:''}`;
+}
+function approveReq(id){
+  const r=S.req.find(x=>x.id===id);if(!canReturn()||!r||r.status!=='pending')return;
+  const res={};
+  for(const it of r.items){
+    const av=shuffle(itEq(it).filter(e=>status(e)==='ok'));
+    if(av.length<it.qty){toast(`${itName(it)} ในคลังไม่พอ (ว่าง ${av.length} ขอ ${it.qty})`);beep('err');render();return}
+    res[ik(it)]=av.slice(0,it.qty).map(e=>e.id);
+  }
+  const now=Date.now();r.appBy=ME();r.appAt=now;
+  Object.values(res).flat().forEach(eid=>S.tx.push(mkTx(r,eid,now)));
+  r.res=res;r.scan={};r.status='approved';apprMsg[r.id]=null;
+  save();beep('ok');toast(`อนุมัติ ${r.id} แล้ว ตัดยอดคลังสำเร็จ ${reqQty(r)} เครื่อง สแกนจ่ายเครื่องให้ครบเพื่อส่งมอบ`);render();
+}
+function rejectReq(id){
+  const r=S.req.find(x=>x.id===id);if(!canReturn()||!r||r.status!=='pending')return;
+  r.status='rejected';r.doneAt=Date.now();r.doneBy=ME();save();toast(`ไม่อนุมัติ ${r.id}`);render();
+}
+function unapproveReq(id){
+  const r=S.req.find(x=>x.id===id);if(!canReturn()||!r||r.status!=='approved')return;
+  S.tx=S.tx.filter(t=>t.req!==r.id);
+  r.status='pending';r.res={};r.scan={};apprMsg[r.id]=null;save();toast(`ยกเลิกการอนุมัติ ${r.id} คืนเครื่องเข้าคลังแล้ว`);render();
+}
+const dropTx=(r,eid)=>{S.tx=S.tx.filter(t=>!(t.req===r.id&&t.eq===eid&&!t.ret))};
+function rerollReq(id){
+  const r=S.req.find(x=>x.id===id);if(!canReturn()||!r||r.status!=='approved')return;
+  r.items.forEach(it=>{const sc=r.scan[ik(it)]||[],cur=r.res[ik(it)]||[];
+    const av=shuffle(itEq(it).filter(e=>status(e)==='ok'));
+    r.res[ik(it)]=cur.map(x=>{if(sc.includes(x)||!av.length)return x;const nw=av.shift().id;dropTx(r,x);S.tx.push(mkTx(r,nw,Date.now()));return nw})});
+  save();render();
+}
+function apprAdd(r,e){
+  const it=r.items.find(i=>i.type===e.type&&(!i.model||i.model===e.brand));
+  if(!it)return {ok:false,text:`${e.id} เป็น ${e.type} รุ่น ${e.brand} ไม่อยู่ในคำขอนี้`};
+  const key=ik(it),nm=itName(it);
+  const sc=r.scan[key]=r.scan[key]||[];
+  if(sc.includes(e.id))return {ok:false,text:`${e.id} สแกนไปแล้ว`};
+  if(sc.length>=it.qty)return {ok:false,text:`${nm} สแกนครบ ${it.qty}/${it.qty} แล้ว`};
+  const rs=r.res[key]=r.res[key]||[];
+  if(!rs.includes(e.id)){
+    const k=status(e);
+    if(k!=='ok')return {ok:false,text:`${e.id} ใช้ไม่ได้: ${ST[k][0]}`};
+    const slot=rs.findIndex(x=>!sc.includes(x));
+    if(slot<0)return {ok:false,text:`${nm} ครบจำนวนแล้ว`};
+    dropTx(r,rs[slot]);S.tx.push(mkTx(r,e.id,Date.now()));
+    rs[slot]=e.id;
+  }
+  sc.push(e.id);
+  return {ok:true,text:`สแกน ${e.id} สำเร็จ ${nm} ${sc.length}/${it.qty}`};
+}
+function apprInput(el,force){
+  const r=S.req.find(x=>x.id===el.dataset.rid);if(!r||r.status!=='approved'||!canReturn())return;
+  const id=el.value.trim().toUpperCase();if(!id)return;
+  const e=byId(id);
+  if(!e){if(id.length>=7||force){apprMsg[r.id]={ok:false,text:`ไม่พบ ID CODE ${id} ในทะเบียน`};beep('err');render();const f=$('#aid_'+r.id);if(f){f.value=id;f.focus()}}return}
+  const res=apprAdd(r,e);apprMsg[r.id]=res;
+  if(res.ok){save();beep('scan');if(reqScan(r)===reqQty(r))setTimeout(()=>beep('ok'),150)}else beep('err');
+  render();const f=$('#aid_'+r.id);if(f&&!res.ok){f.value=id}if(f)f.focus();
+}
+function deliverView(){
+  const W=S.req.filter(waitShip).sort((a,b)=>a.doneAt-b.doneAt),D=S.req.filter(r=>r.shipAt).sort((a,b)=>b.shipAt-a.shipAt).slice(0,20);
+  const card=(r,w)=>`<div class="card" style="margin-bottom:12px"><div class="eqh"><b class="mono">${r.id}</b>${rtag(w?'done':'shipped')}</div>
+   <div><b>ส่งไปที่ ${esc(r.dept)}</b> · ผู้ยืม ${esc(r.user)}</div>
+   <div class="mut">${r.items.map(i=>`${esc(itName(i))} × ${i.qty}`).join(', ')}</div>
+   <ul class="pick" style="justify-content:flex-start">${r.items.flatMap(it=>r.scan[ik(it)]||[]).map(id=>`<li class="tag mono" style="background:var(--pri);color:var(--onpri)">${id}</li>`).join('')}</ul>
+   ${r.note?`<div class="mut">หมายเหตุ: ${esc(r.note)}</div>`:''}
+   ${w?`<div class="mut">ผู้ดูแลจ่ายเครื่องเมื่อ ${fd(r.doneAt)} ${ft(r.doneAt)}</div>
+     <div class="info" style="margin-top:8px"><b>1) ถ่ายรูปเครื่องมือแพทย์ที่นำส่งถึงแผนก</b>
+       ${r.shipDraft?proofImg(r,r.shipDraft):'<div class="mimg proof" style="margin-top:6px"><span>ยังไม่ได้ถ่ายรูป</span></div>'}
+       <div class="acts"><label class="btn ${r.shipDraft?'ghost':''}" for="sp_${r.id}" style="cursor:pointer">📷 ${r.shipDraft?'ถ่ายใหม่':'ถ่ายรูปเครื่องที่นำส่ง'}</label><input type="file" accept="image/*" capture="environment" class="shipin" id="sp_${r.id}" data-id="${r.id}" style="position:absolute;left:-9999px"></div></div>
+     <div class="acts"><button class="btn" type="button" data-act="shipped" data-id="${r.id}" ${r.shipDraft?'':'disabled'}>2) ส่งเครื่องสำเร็จแล้ว</button></div>
+     ${r.shipDraft?'':'<div class="hint">ต้องถ่ายรูปเครื่องที่นำส่งก่อน จึงจะกดยืนยันส่งสำเร็จได้</div>'}`
+     :`<div class="mut">ส่งสำเร็จเมื่อ ${fd(r.shipAt)} ${ft(r.shipAt)} โดย ${esc(r.shipBy)}</div>${r.shipPhoto?proofImg(r,r.shipPhoto):''}`}</div>`;
+  return `<h2>งานส่งเครื่องรอดำเนินการ</h2><p class="hint">นำเครื่องไปส่งที่แผนกให้ครบ ถ่ายรูปเครื่องที่นำส่ง แล้วกด "ส่งเครื่องสำเร็จแล้ว" ผู้ยืมและผู้ดูแลระบบจะเห็นสถานะและรูปหลักฐานทันที</p>
+   ${W.length?W.map(r=>card(r,true)).join(''):'<div class="card mut" style="margin-bottom:12px">ไม่มีงานส่งเครื่องค้างอยู่</div>'}
+   ${D.length?`<h2 style="margin-top:18px">ส่งสำเร็จแล้ว</h2>${D.map(r=>card(r,false)).join('')}`:''}`;
+}
+function shipReq(id){
+  const r=S.req.find(x=>x.id===id);if(!canLog()||!r||!waitShip(r))return;
+  if(!r.shipDraft){toast('ต้องถ่ายรูปเครื่องมือแพทย์ที่นำส่งก่อนกดยืนยัน');beep('err');return}
+  r.shipPhoto=r.shipDraft;r.shipPhotoAt=r.shipDraftAt||Date.now();delete r.shipDraft;delete r.shipDraftAt;
+  r.shipAt=Date.now();r.shipBy=ME();save();beep('ok');toast(`ส่งเครื่อง ${r.id} ถึง ${r.dept} สำเร็จ แจ้งผู้ยืมและผู้ดูแลแล้ว`);render();
+}
+function dispatchReq(id){
+  const r=S.req.find(x=>x.id===id);if(!canReturn()||!r||r.status!=='approved')return;
+  if(reqScan(r)!==reqQty(r)){toast('ยังสแกนไม่ครบตามจำนวน');beep('err');return}
+  if(!r.items.every(it=>(r.scan[ik(it)]||[]).every(eid=>S.tx.some(t=>t.eq===eid&&!t.ret&&t.req===r.id)))){toast('รายการยืมของเครื่องที่สแกนไม่ถูกต้อง ลองยกเลิกการอนุมัติแล้วอนุมัติใหม่');beep('err');return}
+  const now=Date.now();
+  S.tx.filter(t=>t.req===r.id&&!t.ret).forEach(t=>{t.b=now;t.hand=true});
+  r.status='done';r.doneAt=now;r.doneBy=ME();save();beep('loan');
+  toast(`จ่ายครบ ${reqQty(r)} เครื่อง สำหรับ ${r.dept} แล้ว ส่งต่อให้โลจิสติกนำส่ง`);render();
+}
+
+/* ---------- เครื่องเกินรอบ CAL/PM: กรอกวันที่ทำใหม่ แล้วตัดยอดเข้าคลัง ---------- */
+function overdueList(){return S.eq.filter(e=>!e.rep&&(e.cal<TODAY||e.pm<TODAY))}
+function maintView(){
+  const L=overdueList(),free=L.filter(e=>!openTx(e.id)),out=L.filter(e=>openTx(e.id));
+  const od=ms=>Math.round((TODAY-ms)/DAY);
+  const card=e=>`<div class="card eq"><div class="eqh"><b class="mono">${e.id}</b>${tag(status(e))}</div><div>${esc(e.type)}</div><div class="mut">รุ่น ${esc(e.brand)} · ${esc(e.dept)}</div>
+   ${e.cal<TODAY?`<div class="info" style="margin:8px 0 0"><b>Calibration (ทุก 1 ปี)</b><br><span class="mut">ครบกำหนด ${fd(e.cal)}</span> <span class="bad">เกิน ${od(e.cal)} วัน</span>
+     <label class="f" for="mc_${e.id}" style="margin:8px 0 0">วันที่ทำ CAL ใหม่<input type="date" id="mc_${e.id}" value="${ymd(TODAY)}" max="${ymd(TODAY)}"></label></div>`:''}
+   ${e.pm<TODAY?`<div class="info" style="margin:8px 0 0"><b>Preventive Maintenance (ทุก 6 เดือน)</b><br><span class="mut">ครบกำหนด ${fd(e.pm)}</span> <span class="bad">เกิน ${od(e.pm)} วัน</span>
+     <label class="f" for="mp_${e.id}" style="margin:8px 0 0">วันที่ทำ PM ใหม่<input type="date" id="mp_${e.id}" value="${ymd(TODAY)}" max="${ymd(TODAY)}"></label></div>`:''}
+   <div class="acts"><button class="btn sm" type="button" data-act="mfix" data-id="${e.id}">บันทึกวันที่ทำ และตัดยอดเข้าคลัง</button></div></div>`;
+  return `<h2>เครื่องที่เกินรอบ CAL/PM (${free.length})</h2>
+   <p class="hint">เครื่องเหล่านี้ถูกตัดออกจากคลัง ยืมไม่ได้ เมื่อช่างทำ CAL/PM แล้ว ให้กรอกวันที่ทำและกดบันทึก ระบบจะคำนวณรอบถัดไปให้ (CAL +1 ปี, PM +6 เดือน) และตัดยอดกลับเข้าคลังให้ยืมได้ตามปกติ</p>
+   ${free.length?`<div class="grid eqs">${free.map(card).join('')}</div>`:'<div class="card mut">ไม่มีเครื่องที่เกินรอบ CAL/PM</div>'}
+   ${out.length?`<p class="hint" style="margin-top:14px">เครื่องที่เกินรอบแต่ยังถูกยืมอยู่ (ดำเนินการได้หลังคืน): ${out.map(e=>`<span class="mono">${e.id}</span>`).join(', ')}</p>`:''}`;
+}
+function fixMaint(id){
+  const e=byId(id);if(!canTech()||!e)return;
+  const pd=v=>new Date(v+'T00:00:00').getTime(),upd={};
+  for(const [k,pre,mo,nm] of [['cal','mc_',12,'CAL'],['pm','mp_',6,'PM']]){
+    if(!(e[k]<TODAY))continue;
+    const el=$('#'+pre+id),d=el?pd(el.value):NaN;
+    if(isNaN(d)||d>TODAY){toast(`กรอกวันที่ทำ ${nm} ให้ถูกต้อง (ไม่เกินวันนี้)`);beep('err');return}
+    const nx=addMonths(d,mo);
+    if(nx<TODAY){toast(`วันที่ทำ ${nm} เก่าเกินไป เมื่อนับรอบแล้วยังเกินกำหนด`);beep('err');return}
+    upd[k]=[d,nx];
+  }
+  if(!Object.keys(upd).length)return;
+  if(upd.cal){e.calLast=upd.cal[0];e.cal=upd.cal[1]}
+  if(upd.pm){e.pmLast=upd.pm[0];e.pm=upd.pm[1]}
+  save();beep('ok');
+  toast(`${id}: ตัดยอดเข้าคลังแล้ว พร้อมให้ยืม${upd.cal?` · CAL ถัดไป ${fd(e.cal)}`:''}${upd.pm?` · PM ถัดไป ${fd(e.pm)}`:''}`);render();
+}
+
+/* ---------- สแกน QR ด้วยกล้อง (ใช้ได้บนโทรศัพท์: กล้องสด + ถ่ายรูป/เลือกรูป QR) ---------- */
+let scanStream=null,scanRAF=0,scanTimer=0;
+function stopScan(){cancelAnimationFrame(scanRAF);clearTimeout(scanTimer);if(scanStream){scanStream.getTracks().forEach(t=>t.stop());scanStream=null}}
+function closeModal(){stopScan();$('#modal').hidden=true}
+/* ดึงรหัสเครื่องจากค่าที่อ่านได้ (รองรับ QR ที่เป็น ID ตรง ๆ หรือเป็นลิงก์ที่มี ID) */
+function normCode(v){const t=String(v||'').trim().toUpperCase();const m=t.match(/[A-Z]{3}-\d{3}/);return m?m[0]:t}
+/* โหลดตัวอ่าน QR สำรอง (jsQR) ถ้ายังไม่พร้อม — ลองหลายแหล่ง */
+function loadJsQR(){
+  if(window.jsQR)return Promise.resolve(true);
+  const urls=['https://cdnjs.cloudflare.com/ajax/libs/jsQR/1.4.0/jsQR.min.js','https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js'];
+  const one=u=>new Promise(res=>{const sc=document.createElement('script');sc.src=u;sc.onload=()=>res(!!window.jsQR);sc.onerror=()=>res(false);document.head.appendChild(sc);setTimeout(()=>res(!!window.jsQR),6000)});
+  return (async()=>{for(const u of urls){if(await one(u))return true}return false})();
+}
+/* ถอดรหัส QR จากภาพ (video/canvas/รูป) ด้วย BarcodeDetector ก่อน ถ้าไม่มีใช้ jsQR */
+const scanCv=document.createElement('canvas'),scanCx=scanCv.getContext('2d',{willReadFrequently:true});
+let scanDet=null;
+async function decodeQR(src,w,h){
+  try{if(scanDet===null)scanDet=('BarcodeDetector' in window)?new BarcodeDetector({formats:['qr_code']}):false;
+    if(scanDet){const r=await scanDet.detect(src);if(r&&r[0]&&r[0].rawValue)return r[0].rawValue}}catch(e){}
+  if(window.jsQR){
+    const k=Math.min(1,720/Math.max(w,h));scanCv.width=Math.max(1,Math.round(w*k));scanCv.height=Math.max(1,Math.round(h*k));
+    scanCx.drawImage(src,0,0,scanCv.width,scanCv.height);
+    const im=scanCx.getImageData(0,0,scanCv.width,scanCv.height),q=jsQR(im.data,im.width,im.height,{inversionAttempts:'attemptBoth'});
+    return q?q.data:'';
+  }
+  return '';
+}
+function scanDone(tid,val){
+  const code=normCode(val);closeModal();
+  const i=$('#'+tid);if(i){i.value=code;i.dispatchEvent(new Event('input',{bubbles:true}))}
+  try{navigator.vibrate&&navigator.vibrate(80)}catch(e){}
+  beep('scan');toast('สแกนได้ '+code);
+}
+async function startScan(tid){
+  const m=$('#modal');
+  m.innerHTML=`<div class="mbox" role="dialog" aria-label="สแกน QR" style="max-height:92vh;overflow:auto"><h2 style="font-size:17px;margin:0 0 8px">สแกน QR ID CODE</h2>
+  <video id="scanv" playsinline webkit-playsinline muted autoplay style="width:100%;max-height:55vh;object-fit:cover;border-radius:8px;background:#000"></video>
+  <p class="hint" id="scanmsg" style="margin:8px 0">กำลังเปิดกล้อง...</p>
+  <div class="acts" style="justify-content:center"><label class="btn" for="scanpic" style="cursor:pointer">📷 ถ่ายรูป QR ด้วยกล้องโทรศัพท์</label><label class="btn ghost" for="scanpic2" style="cursor:pointer">เลือกรูป QR</label></div>
+  <input type="file" accept="image/*" capture="environment" id="scanpic" style="position:absolute;left:-9999px"><input type="file" accept="image/*" id="scanpic2" style="position:absolute;left:-9999px">
+  <div class="acts" style="justify-content:center;margin-top:8px"><button class="btn ghost" type="button" data-act="close">ปิด</button></div></div>`;
+  m.hidden=false;
+  const msg=$('#scanmsg'),v=$('#scanv');
+  /* ถ่ายรูป/เลือกรูป: ใช้ได้แม้เปิดแบบ http หรือไฟล์ในโทรศัพท์ (ไม่ต้องขอสิทธิ์กล้องสด) */
+  const fromPic=async ev=>{
+    const f=ev.target.files&&ev.target.files[0];if(!f)return;
+    msg.textContent='กำลังอ่าน QR จากรูป...';
+    try{
+      if(!('BarcodeDetector' in window)&&!window.jsQR)await loadJsQR();
+      const url=URL.createObjectURL(f),im=new Image();
+      await new Promise((ok,no)=>{im.onload=ok;im.onerror=no;im.src=url});
+      const k=Math.min(1,1280/Math.max(im.naturalWidth,im.naturalHeight)),c=document.createElement('canvas');
+      c.width=Math.max(1,Math.round(im.naturalWidth*k));c.height=Math.max(1,Math.round(im.naturalHeight*k));c.getContext('2d').drawImage(im,0,0,c.width,c.height);URL.revokeObjectURL(url);
+      const val=await decodeQR(c,c.width,c.height);
+      if(val){scanDone(tid,val);return}
+      msg.textContent='ไม่พบ QR ในรูป ลองถ่ายใหม่ให้ QR อยู่กลางภาพ ใกล้และชัดขึ้น หรือพิมพ์ ID CODE แทน';beep('err');
+    }catch(e){msg.textContent='เปิดรูปนี้ไม่ได้ ลองถ่ายใหม่ หรือพิมพ์ ID CODE แทน'}
+    ev.target.value='';
+  };
+  $('#scanpic').onchange=fromPic;$('#scanpic2').onchange=fromPic;
+  /* กล้องสด */
+  if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia||window.isSecureContext===false){
+    msg.textContent='กล้องสดใช้ได้เมื่อเปิดผ่าน https หรือ localhost เท่านั้น กดปุ่ม "ถ่ายรูป QR ด้วยกล้องโทรศัพท์" ด้านบนแทนได้เลย หรือพิมพ์ ID CODE';return}
+  const tryGet=async c=>{try{return await navigator.mediaDevices.getUserMedia(c)}catch(e){return e}};
+  let st=await tryGet({video:{facingMode:{ideal:'environment'},width:{ideal:1280},height:{ideal:720}},audio:false});
+  if(st instanceof Error||!st)st=await tryGet({video:true,audio:false});
+  if(st instanceof Error||!st){msg.textContent=(st&&st.name==='NotAllowedError'?'ไม่ได้รับอนุญาตให้ใช้กล้อง ไปที่การตั้งค่าเบราว์เซอร์แล้วอนุญาตกล้อง ':'เปิดกล้องสดไม่ได้ ')+'หรือกดปุ่มถ่ายรูป QR ด้านบนแทน';return}
+  if(m.hidden){st.getTracks().forEach(t=>t.stop());return}
+  scanStream=st;v.srcObject=st;v.muted=true;try{await v.play()}catch(e){}
+  msg.textContent='ส่องกล้องให้เห็น QR ที่ติดบนเครื่อง ถือให้นิ่งและใกล้พอ';
+  if(!('BarcodeDetector' in window)&&!window.jsQR){msg.textContent='กำลังโหลดตัวอ่าน QR...';const ok=await loadJsQR();if(!ok){msg.textContent='โหลดตัวอ่าน QR ไม่ได้ (ต้องต่ออินเทอร์เน็ต) กดปุ่มถ่ายรูป QR หรือพิมพ์ ID CODE แทน';return}msg.textContent='ส่องกล้องให้เห็น QR ที่ติดบนเครื่อง ถือให้นิ่งและใกล้พอ'}
+  const tick=async()=>{
+    if(!scanStream)return;
+    let val='';
+    if(v.readyState>=2&&v.videoWidth){try{val=await decodeQR(v,v.videoWidth,v.videoHeight)}catch(e){}}
+    if(!scanStream)return;
+    if(val){scanDone(tid,val);return}
+    scanTimer=setTimeout(()=>{scanRAF=requestAnimationFrame(tick)},120);
+  };
+  tick();
+}
+
+/* ---------- เข้าสู่ระบบ ---------- */
+let fails=0,lockUntil=0;
+function showApp(){
+  $('#login').hidden=!!cur;$('#app').hidden=!cur;closeModal();
+  if(cur){role=cur.role;tab=firstTab();selType=null;LF=null;$('#who').textContent=cur.name+' · '+cur.label;render();const pn=S.req.filter(r=>r.status==='pending').length;if(role==='admin'&&pn){beep('new')}if(role==='admin'&&pn)toast(`🔔 มีคำขอยืมรอดำเนินการ ${pn} รายการ (แท็บ "คำขอยืม")`);const wn=S.req.filter(waitShip).length;if(role==='log'&&wn){beep('new');toast(`🔔 มีงานส่งเครื่องรอดำเนินการ ${wn} รายการ`)}}
+  else{role='user';$('#lcode').value='';$('#lpin').value='';$('#lerr').textContent=''}
+}
+$('#lf').onsubmit=ev=>{
+  ev.preventDefault();
+  const now=Date.now();
+  if(now<lockUntil){$('#lerr').textContent='ใส่รหัสผิดหลายครั้ง กรุณารอ '+Math.ceil((lockUntil-now)/1000)+' วินาที';return}
+  const u=USERS.find(x=>x.code===$('#lcode').value.trim().toUpperCase()&&x.pin===$('#lpin').value);
+  if(!u){
+    fails++;
+    if(fails>=5){lockUntil=now+30000;fails=0;$('#lerr').textContent='ใส่รหัสผิดครบ 5 ครั้ง ระบบหยุดรับรหัส 30 วินาที'}
+    else $('#lerr').textContent='รหัสพนักงานหรือ PIN ไม่ถูกต้อง (เหลืออีก '+(5-fails)+' ครั้ง)';
+    $('#lpin').value='';return;
+  }
+  fails=0;cur=u;try{sessionStorage.setItem('medloan-user',u.code)}catch(e){}
+  showApp();
+};
+$('#snd').onclick=()=>{sndOn=!sndOn;try{localStorage.setItem('medloan-snd',sndOn?'1':'0')}catch(e){}updSnd();if(sndOn)beep('ok')};
+updSnd();
+$('#logout').onclick=()=>{cur=null;try{sessionStorage.removeItem('medloan-user')}catch(e){}showApp()};
+$('#reset').onclick=()=>{const ph=S.photos;S=makeSeed();S.photos=ph||{};fixS();apprMsg={};save();render();toast('รีเซ็ตเป็นข้อมูลตัวอย่างแล้ว')};
+try{const c=sessionStorage.getItem('medloan-user');cur=USERS.find(x=>x.code===c)||null}catch(e){}
+showApp();
+</script>
+
+</body>
+</html>
