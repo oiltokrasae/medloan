@@ -235,7 +235,12 @@ function maintModal(e,returned){
 }
 
 let role='user',cur=null,tab='dash',fq='',fs='all',prefillBorrow='',prefillReturn='',hf='all',qty={},selType=null,LF=null;
-const keepForm=()=>{if($('#buser'))LF={u:$('#buser').value,d:$('#bdept').value,due:$('#bdue').value,n:$('#bnote').value}};
+const LOAN_DAYS=7;
+const borrowDay=()=>new Date(($('#bdate')&&$('#bdate').value||ymd(TODAY))+'T00:00:00').getTime();
+const dueFrom=()=>borrowDay()+LOAN_DAYS*DAY;
+const dueTextNow=()=>isNaN(borrowDay())?'-':fd(dueFrom());
+const borrowAt=()=>{const d=borrowDay();return d<=TODAY?Date.now():d+(Date.now()-TODAY)};
+const keepForm=()=>{if($('#buser'))LF={u:$('#buser').value,d:$('#bdept').value,due:$('#bdate').value,n:$('#bnote').value}};
 const ME=()=>cur?cur.name:'';
 const canTech=()=>role==='admin'||role==='tech';
 const canLog=()=>role==='log';
@@ -386,7 +391,7 @@ function loanView(){
     <label class="f" for="buser">ชื่อผู้ยืม<input type="text" id="buser" list="bnames" value="${esc(ME())}" placeholder="พิมพ์ชื่อผู้ยืม" maxlength="80" autocomplete="off" required></label>
     <datalist id="bnames">${borrowerNames().map(n=>`<option value="${esc(n)}">`).join('')}</datalist>
     <label class="f" for="bdept">แผนกที่ยืม<select id="bdept" ${role==='user'?'disabled':''}>${DEPTS.map(d=>`<option>${d}</option>`).join('')}</select></label>
-    <label class="f" for="bdue">กำหนดคืน<input type="date" id="bdue" value="${ymd(TODAY+3*DAY)}" min="${ymd(TODAY)}" required></label>
+    <label class="f" for="bdate">วันที่ยืม<input type="date" id="bdate" value="${ymd(TODAY)}" min="${ymd(TODAY)}" required oninput="$('#dueh').textContent=dueTextNow()"><span class="mut" style="font-size:12px;margin-top:4px">กำหนดคืน: <b id="dueh">${fd(TODAY+LOAN_DAYS*DAY)}</b> (นับ ${LOAN_DAYS} วันจากวันที่ยืม)</span></label>
     <label class="f" for="bnote">วัตถุประสงค์ / หมายเหตุ<input type="text" id="bnote" placeholder="เช่น ใช้กับผู้ป่วยเตียง 5"></label>
    </div><p class="hint" style="margin:0">พิมพ์ชื่อผู้ยืมได้เอง หรือเลือกจากชื่อที่เคยยืม ระบบจะบันทึกชื่อผู้ทำรายการไว้ด้วย</p></div>
   <section style="margin-bottom:14px"><h2>ขอยืมตามชนิดเครื่อง</h2>
@@ -513,7 +518,7 @@ function render(){
   if(tab==='loan'){
     if($('#bf')){$('#bid').oninput=binfo;binfo();$('#bf').onsubmit=doBorrow}
     if($('#rf')){$('#rf').onsubmit=doReturn;$('#rid').oninput=rinfo;rinfo()}
-    if(LF){$('#buser').value=LF.u;$('#bdept').value=LF.d;$('#bdue').value=LF.due;$('#bnote').value=LF.n;LF=null}else $('#bdept').value=myDept()||DEPTS[0];
+    if(LF){$('#buser').value=LF.u;$('#bdept').value=LF.d;$('#bdate').value=LF.due;$('#dueh').textContent=dueTextNow();$('#bnote').value=LF.n;LF=null}else $('#bdept').value=myDept()||DEPTS[0];
   }
   prefillBorrow='';prefillReturn='';
 }
@@ -521,11 +526,11 @@ function doBorrow(ev){
   ev.preventDefault();
   const e=byId($('#bid').value.trim().toUpperCase());
   if(!e||status(e)!=='ok'){binfo();return}
-  const due=new Date($('#bdue').value+'T00:00:00').getTime();
-  if(isNaN(due)||due<TODAY){toast('กำหนดคืนต้องไม่เป็นวันที่ผ่านมาแล้ว');return}
+  const bd=borrowDay(),due=dueFrom();
+  if(isNaN(bd)||bd<TODAY){toast('วันที่ยืมต้องไม่เป็นวันที่ผ่านมาแล้ว');return}
   const user=$('#buser').value.trim();
   if(!user){toast('กรอกชื่อผู้ยืมก่อน');$('#buser').focus();return}
-  S.tx.push({id:nextId(),eq:e.id,user,by:ME(),dept:$('#bdept').value,b:Date.now(),due,ret:null,cond:'',note:$('#bnote').value.trim()});
+  S.tx.push({id:nextId(),eq:e.id,user,by:ME(),dept:$('#bdept').value,b:borrowAt(),due,ret:null,cond:'',note:$('#bnote').value.trim()});
   save();beep('loan');toast(`บันทึกการยืม ${e.id} แล้ว กำหนดคืน ${fd(due)}`);render();
 }
 function doReturn(ev){
@@ -720,25 +725,25 @@ const reqScan=r=>r.items.reduce((a,i)=>a+Math.min(i.qty,(r.scan[ik(i)]||[]).leng
 let apprMsg={};
 function confirmRequest(ti,mi){
   const t=TYPES[ti],s=modelStats(ti)[mi],k=ti+'-'+mi,n=Math.min(qty[k]||1,s.ok);
-  const due=new Date($('#bdue').value+'T00:00:00').getTime(),user=$('#buser').value.trim();
-  if(isNaN(due)||due<TODAY){toast('กำหนดคืนต้องไม่เป็นวันที่ผ่านมาแล้ว');return}
+  const bd=borrowDay(),due=dueFrom(),user=$('#buser').value.trim();
+  if(isNaN(bd)||bd<TODAY){toast('วันที่ยืมต้องไม่เป็นวันที่ผ่านมาแล้ว');return}
   if(!user){toast('กรอกชื่อผู้ยืมก่อน');return}
   if(n<1){toast('ไม่มีเครื่องว่างแล้ว');render();return}
   const dept=role==='user'?myDept():$('#bdept').value,note=$('#bnote').value.trim();
   const m=$('#modal');
   m.innerHTML=`<div class="mbox" role="dialog" aria-label="ยืนยันการยืมเครื่อง"><h2 style="font-size:18px;margin:0 0 8px">ยืนยันการยืมเครื่อง</h2>
-  <div class="info" style="text-align:left"><b>${esc(t.name)} รุ่น ${esc(s.model)}</b> × ${n} เครื่อง<br><span class="mut">แผนก ${esc(dept)} · ผู้ยืม ${esc(user)}<br>กำหนดคืน ${fd(due)}${note?'<br>หมายเหตุ: '+esc(note):''}</span></div>
+  <div class="info" style="text-align:left"><b>${esc(t.name)} รุ่น ${esc(s.model)}</b> × ${n} เครื่อง<br><span class="mut">แผนก ${esc(dept)} · ผู้ยืม ${esc(user)}<br>วันที่ยืม ${fd(bd)} · กำหนดคืน ${fd(due)} (${LOAN_DAYS} วัน)${note?'<br>หมายเหตุ: '+esc(note):''}</span></div>
   <p class="hint" style="margin:10px 0 12px">ตรวจสอบรายการให้ถูกต้อง กด "ยืนยันการยืม" เพื่อส่งคำขอไปยังผู้ดูแลระบบ หรือกด "ยกเลิก" เพื่อกลับไปแก้ไข</p>
   <div class="acts" style="justify-content:center"><button class="btn" type="button" data-act="bconfirm" data-ti="${ti}" data-mi="${mi}" autofocus>ยืนยันการยืม</button><button class="btn ghost" type="button" data-act="close">ยกเลิก</button></div></div>`;
   m.hidden=false;
 }
 function createRequest(ti,mi){
   const t=TYPES[ti],s=modelStats(ti)[mi],k=ti+'-'+mi,n=Math.min(qty[k]||1,s.ok);
-  const due=new Date($('#bdue').value+'T00:00:00').getTime(),user=$('#buser').value.trim();
-  if(isNaN(due)||due<TODAY){toast('กำหนดคืนต้องไม่เป็นวันที่ผ่านมาแล้ว');return}
+  const bd=borrowDay(),due=dueFrom(),user=$('#buser').value.trim();
+  if(isNaN(bd)||bd<TODAY){toast('วันที่ยืมต้องไม่เป็นวันที่ผ่านมาแล้ว');return}
   if(!user){toast('กรอกชื่อผู้ยืมก่อน');return}
   if(n<1){toast('ไม่มีเครื่องว่างแล้ว');render();return}
-  const r={id:'R'+String(S.rn++).padStart(4,'0'),user,by:ME(),dept:role==='user'?myDept():$('#bdept').value,created:Date.now(),due,note:$('#bnote').value.trim(),items:[{type:t.name,model:s.model,qty:n}],status:'pending',res:{},scan:{}};
+  const r={id:'R'+String(S.rn++).padStart(4,'0'),user,by:ME(),dept:role==='user'?myDept():$('#bdept').value,created:Date.now(),bdate:bd,due,note:$('#bnote').value.trim(),items:[{type:t.name,model:s.model,qty:n}],status:'pending',res:{},scan:{}};
   S.req.push(r);save();qty[k]=1;LF=null;beep('ok');render();sentModal(r);
 }
 function sentModal(r){
