@@ -154,13 +154,14 @@ const DAY=864e5;
 const T=new Date();T.setHours(0,0,0,0);const TODAY=T.getTime();
 const DEPTS=['ER','ICU','อายุรกรรม','ศัลยกรรม','ห้องผ่าตัด','กุมารเวช','OPD'];
 const NAMES=['พว.สมหญิง ใจดี','พว.วิภา สุขสวัสดิ์','พว.ณัฐ รักงาน','พว.ปรีชา แก้วใส','พว.อรอนงค์ ทองดี','พว.สุกัญญา พรหมมา'];
-const TYPES=[ // models: [ชื่อรุ่น, จำนวนเครื่องตัวอย่าง] รวม 60 เครื่อง
- {k:'INF',name:'Infusion Pump',models:[['TE-LM830',5],['TE-LM700',5],['TE-171',4]]},
- {k:'SYR',name:'Syringe Pump',models:[['TE-SS830',5],['TE-331',5]]},
- {k:'VEN',name:'Ventilator',models:[['Drager Sabina 300',3],['Bennett 840',3],['HAMILTON-G5',3],['ELISA 800',2],['Zoll',3]]},
- {k:'FED',name:'Feeding Pump',models:[['HK-300',5],['AGILIA VP MC',4]]},
- {k:'HFN',name:'High Flow',models:[['AIR O2',5],['HUMID-BH',4]]},
- {k:'PNE',name:'Pneumatic',models:[['DVT-2600',4]]}];
+const TYPES=[ // models: [ชื่อรุ่น, จำนวนเครื่องตัวอย่าง] รวม 400 เครื่อง
+ {k:'INF',pre:['SFM','SGR'],name:'Infusion Pump',models:[['TE-LM830',80],['TE-LM700',80],['TE-171',40]]},
+ {k:'SYR',pre:['SFM','SGR'],name:'Syringe Pump',models:[['TE-SS830',30],['TE-331',35]]},
+ {k:'VEN',pre:['SFM','SGR'],name:'Ventilator',models:[['Drager Sabina 300',10],['Bennett 840',10],['HAMILTON-G5',10],['ELISA 800',10],['Zoll',10]]},
+ {k:'FED',pre:['SFM','SGR'],name:'Feeding Pump',models:[['HK-300',20],['AGILIA VP MC',20]]},
+ {k:'HFN',pre:['SFM','SGR'],name:'High Flow',models:[['AIR O2',10],['HUMID-BH',10]]},
+ {k:'PNE',pre:['EPS'],name:'Pneumatic',models:[['DVT-2600',25]]}];
+const BASE_TYPES=JSON.parse(JSON.stringify(TYPES));
 const ST={ok:['ว่าง','var(--ok)'],bor:['ถูกยืม','var(--bor)'],rep:['ซ่อม','var(--rep)'],cal:['เกินกำหนดสอบเทียบ','var(--cal)'],pm:['เกินกำหนด PM','var(--bad)']};
 const USERS=[
  {code:'ER01',pin:'1001',name:'แผนก ER',role:'user',dept:'ER',label:'ระบบพยาบาล'},
@@ -174,7 +175,8 @@ const USERS=[
  {code:'A001',pin:'9999',name:'ผู้ดูแลระบบ',role:'admin',label:'ผู้ดูแลระบบ'},
  {code:'L001',pin:'3333',name:'ขนส่งโลจิสติก',role:'log',label:'ระบบโลจิสติก'}];
 const MONTHS=['ม.ค.','ก.พ.','มี.ค.','เม.ย.','พ.ค.','มิ.ย.','ก.ค.','ส.ค.','ก.ย.','ต.ค.','พ.ย.','ธ.ค.'];
-const KEY='medloan-demo-v8';
+/* ชื่อที่เก็บข้อมูลผูกกับรายการชนิด/รุ่น/จำนวนเครื่องตัวอย่างด้านบน — แก้ตัวเลขใน TYPES แล้วข้อมูลทดลองจะสร้างใหม่ให้อัตโนมัติ */
+const KEY='medloan-demo-v10-'+(str=>{let h=0;for(const c of str)h=(h*31+c.charCodeAt(0))>>>0;return h.toString(36)})(JSON.stringify(BASE_TYPES));
 
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -185,10 +187,11 @@ const tag=k=>`<span class="tag" style="background:${ST[k][1]}">${ST[k][0]}</span
 
 function makeSeed(){
   let s=11;const r=()=>(s=(s*9301+49297)%233280)/233280;const pk=a=>a[Math.floor(r()*a.length)];
-  const eq=[];
+  const eq=[],used=new Set();
+  const newId=(pre)=>{let id;do{id=pre+String(1+Math.floor(r()*9000)).padStart(5,'0')}while(used.has(id));used.add(id);return id};
   TYPES.forEach(t=>{let i=0;t.models.forEach(([model,cnt])=>{for(let j=0;j<cnt;j++){i++;
     const x=r();const days=x<.05?-Math.floor(r()*40)-1:x<.28?Math.floor(r()*28)+2:40+Math.floor(r()*320);
-    eq.push({id:t.k+'-'+String(i).padStart(3,'0'),type:t.name,brand:model,sn:'SN'+(100000+Math.floor(r()*899999)),dept:pk(DEPTS),cal:TODAY+days*DAY,rep:r()<.07});
+    eq.push({id:newId(t.pre[(i-1)%t.pre.length]),type:t.name,brand:model,cal:TODAY+days*DAY,rep:r()<.07});
   }})});
   const tx=[];let c=1;const nid=()=>'T'+String(c++).padStart(4,'0');
   for(let i=0;i<170;i++){
@@ -251,7 +254,14 @@ const mineTx=t=>role!=='user'||t.dept===myDept();
 const mineReq=r=>role!=='user'||r.dept===myDept();
 const openTx=id=>S.tx.find(t=>t.eq===id&&!t.ret);
 function mkTx(r,eid,now){return {id:nextId(),eq:eid,user:r.user,by:r.appBy||'',dept:r.dept,b:now,due:r.due,ret:null,cond:'',note:r.note,req:r.id,hand:false}}
-function fixS(){S.req=S.req||[];S.rn=S.rn||1;S.photos=S.photos||{};ensurePM();
+/* ชนิด/รุ่นที่เพิ่มเองในระบบ: เก็บใน S.custom แล้วรวมเข้ากับรายการมาตรฐาน */
+function applyCustom(){
+  TYPES.length=0;BASE_TYPES.forEach(t=>TYPES.push(JSON.parse(JSON.stringify(t))));
+  const c=S.custom||{};
+  (c.types||[]).forEach(x=>{if(!TYPES.some(t=>t.name===x.name))TYPES.push({k:x.k,pre:['SFM','SGR'],name:x.name,models:[]})});
+  (c.models||[]).forEach(x=>{const t=TYPES.find(y=>y.name===x.type);if(t&&!t.models.some(m=>m[0]===x.model))t.models.push([x.model,0])});
+}
+function fixS(){S.req=S.req||[];S.rn=S.rn||1;S.photos=S.photos||{};S.custom=S.custom||{types:[],models:[]};applyCustom();ensurePM();
   /* ข้อมูลเก่าที่อนุมัติแล้วแต่ยังไม่มีรายการยืม: ตัดเครื่องออกจากคลังตามรหัสที่สุ่มไว้ */
   S.req.filter(r=>r.status==='approved').forEach(r=>Object.values(r.res||{}).flat().forEach(eid=>{if(!S.tx.some(t=>t.eq===eid&&!t.ret))S.tx.push(mkTx(r,eid,r.appAt||Date.now()))}))}
 fixS();
@@ -320,7 +330,7 @@ function statModal(k,v){
       openStat(`สถานะ: ${ST[v][0]}`,`${L.length} เครื่อง (${Math.round(L.length/tot*100)}% ของทั้งหมด)`,
         kwrap([kbox(L.length,'จำนวนเครื่อง',ST[v][1]),kbox(use.reduce((t,o)=>t+o.n,0),'ครั้งที่ยืมรวมของกลุ่มนี้','var(--bor)'),kbox(f1(use.reduce((t,o)=>t+o.d,0)),'วันใช้งานรวม')])
         +sec('แยกตามชนิด')+stbl(['ชนิด','เครื่อง'],types)
-        +sec('รายเครื่อง (เรียงตามจำนวนครั้งที่ถูกยืม)')+stbl(['ID CODE','ชนิด','รุ่น','แผนก','ยืม (ครั้ง)','วันใช้งานรวม'],use.map(o=>[mid(o.e.id),esc(o.e.type),esc(o.e.brand),esc(o.e.dept),o.n,f1(o.d)])));
+        +sec('รายเครื่อง (เรียงตามจำนวนครั้งที่ถูกยืม)')+stbl(['ID CODE','ชนิด','รุ่น','ยืม (ครั้ง)','วันใช้งานรวม'],use.map(o=>[mid(o.e.id),esc(o.e.type),esc(o.e.brand),o.n,f1(o.d)])));
     }
   }
 }
@@ -350,8 +360,8 @@ function dash(){
   const pm=L.filter(e=>e.cal-TODAY<=30*DAY).sort((a,b)=>a.cal-b.cal).slice(0,8);
   h+=`<div class="card"><h2>รายการที่กำลังถูกยืม</h2><div class="scroll"><table><tr><th>ID CODE</th><th>เครื่อง</th><th>ผู้ยืม</th><th>กำหนดคืน</th></tr>${
     loans.map(t=>{const e=byId(t.eq);return `<tr><td class="mono">${t.eq}</td><td>${esc(e?.type)}</td><td>${esc(t.user)}</td><td class="${isOver(t)?'bad':''}">${dueTxt(t.due)}</td></tr>`}).join('')||'<tr><td colspan="4" class="mut">ไม่มีรายการค้าง</td></tr>'}</table></div></div></div>
-   <div class="grid two"><div class="card"><h2>เครื่องใกล้ครบ / เกินกำหนดสอบเทียบ</h2><div class="scroll"><table><tr><th>ID CODE</th><th>เครื่อง</th><th>แผนก</th><th>สอบเทียบ</th></tr>${
-    pm.map(e=>{const n=Math.round((e.cal-TODAY)/DAY);return `<tr><td class="mono">${e.id}</td><td>${esc(e.type)}</td><td>${e.dept}</td><td><span class="tag" style="background:${n<0?'var(--bad)':'var(--rep)'}">${n<0?'เลยกำหนด '+(-n)+' วัน':'อีก '+n+' วัน'}</span></td></tr>`}).join('')||'<tr><td colspan="4" class="mut">ไม่มีรายการ</td></tr>'}</table></div></div>`;
+   <div class="grid two"><div class="card"><h2>เครื่องใกล้ครบ / เกินกำหนดสอบเทียบ</h2><div class="scroll"><table><tr><th>ID CODE</th><th>เครื่อง</th><th>สอบเทียบ</th></tr>${
+    pm.map(e=>{const n=Math.round((e.cal-TODAY)/DAY);return `<tr><td class="mono">${e.id}</td><td>${esc(e.type)}</td><td><span class="tag" style="background:${n<0?'var(--bad)':'var(--rep)'}">${n<0?'เลยกำหนด '+(-n)+' วัน':'อีก '+n+' วัน'}</span></td></tr>`}).join('')||'<tr><td colspan="3" class="mut">ไม่มีรายการ</td></tr>'}</table></div></div>`;
   // utilization 30 days
   const w0=TODAY-30*DAY,now=Date.now();
   const util=TYPES.map(t=>[t.name,utilOf(L.filter(e=>e.type===t.name).map(e=>e.id))]);
@@ -364,22 +374,23 @@ function dash(){
 
 function eqGrid(){
   const q=fq.trim().toLowerCase();
-  const list=S.eq.filter(e=>(fs==='all'||status(e)===fs)&&(!q||(e.id+' '+e.type+' '+e.brand+' '+e.dept+' '+e.sn).toLowerCase().includes(q)));
+  const list=S.eq.filter(e=>(fs==='all'||status(e)===fs)&&(!q||(e.id+' '+e.type+' '+e.brand).toLowerCase().includes(q)));
   if(!list.length)return '<div class="card mut">ไม่พบเครื่องที่ตรงกับเงื่อนไข</div>';
   return `<div class="grid eqs">${list.map(e=>{const k=status(e),n=Math.round((e.cal-TODAY)/DAY),o=openTx(e.id);
     return `<div class="card eq"><div class="eqh"><b class="mono">${e.id}</b>${tag(k)}</div><div>${esc(e.type)}</div>
-    <div class="mut">รุ่น ${esc(e.brand)} · ${e.dept}</div>
+    <div class="mut">รุ่น ${esc(e.brand)}</div>
     <div class="mut">สอบเทียบถัดไป ${fd(e.cal)} <span class="${n<0?'bad':''}">${n<0?'(เลยกำหนด)':n<=30?'(อีก '+n+' วัน)':''}</span></div>
     <div class="mut">PM ถัดไป ${fd(e.pm)} <span class="${e.pm<TODAY?'bad':''}">${e.pm<TODAY?'(เลยกำหนด)':Math.round((e.pm-TODAY)/DAY)<=30?'(อีก '+Math.round((e.pm-TODAY)/DAY)+' วัน)':''}</span></div>
     ${o?`<div class="mut">ผู้ยืม: ${esc(o.user)} · คืน ${dueTxt(o.due)}</div>`:''}
     <div class="acts">    ${k==='ok'&&canReturn()?`<button class="btn sm" data-act="goborrow" data-id="${e.id}" type="button">ยืม</button>`:''}
     ${k==='bor'&&canReturn()?`<button class="btn sm" data-act="goreturn" data-id="${e.id}" type="button">คืน</button>`:''}
     ${canTech()&&!o?`<button class="btn sm ghost" data-act="rep" data-id="${e.id}" type="button">${e.rep?'ซ่อมเสร็จ':'ส่งซ่อม'}</button>`:''}
+    ${canTech()?`<button class="btn sm ghost" data-act="efedit" data-id="${e.id}" type="button">แก้ไขข้อมูล</button>`:''}
     </div></div>`}).join('')}</div>`;
 }
 function equipView(){
   const chips=[['all','ทั้งหมด'],['ok','ว่าง'],['bor','ถูกยืม'],['rep','ซ่อม'],['cal','เกินสอบเทียบ'],['pm','เกิน PM']];
-  return `<div class="toolbar"><input type="search" id="fq" placeholder="ค้นหา ID CODE ชื่อ รุ่น แผนก" value="${esc(fq)}" aria-label="ค้นหาเครื่อง">
+  return `${canTech()?`<div class="acts" style="margin:0 0 10px"><button class="btn" type="button" data-act="efnew">＋ เพิ่ม / แก้ไขเครื่องด้วย ID CODE</button><button class="btn ghost" type="button" data-act="efscan">สแกน QR เพื่อเพิ่ม/แก้ไข</button></div>`:''}<div class="toolbar"><input type="search" id="fq" placeholder="ค้นหา ID CODE ชื่อ รุ่น แผนก" value="${esc(fq)}" aria-label="ค้นหาเครื่อง">
    <div class="chips">${chips.map(c=>`<button class="chip" type="button" data-act="fs" data-v="${c[0]}" aria-pressed="${fs===c[0]}">${c[1]}</button>`).join('')}</div></div>
    <div id="eqg">${eqGrid()}</div>`;
 }
@@ -399,14 +410,14 @@ function loanView(){
   <div class="grid two">
   ${canReturn()?`<div class="card"><details ${prefillBorrow?'open':''}><summary>ยืมโดยสแกน QR หรือพิมพ์ ID CODE</summary>
    <form id="bf" autocomplete="off">
-    <label class="f" for="bid">ID CODE เครื่อง<input type="text" id="bid" list="ids" value="${esc(prefillBorrow)}" placeholder="พิมพ์หรือสแกน เช่น SYR-002" required></label>
+    <label class="f" for="bid">ID CODE เครื่อง<input type="text" id="bid" list="ids" value="${esc(prefillBorrow)}" placeholder="พิมพ์หรือสแกน เช่น SFM01618" required></label>
     <div class="acts" style="margin:0 0 12px"><button type="button" class="btn ghost sm" data-act="scan" data-t="bid">สแกน QR</button></div>
     <datalist id="ids">${S.eq.map(e=>`<option value="${e.id}">${esc(e.type)}</option>`).join('')}</datalist>
     <div class="info" id="binfo">ยังไม่ได้เลือกเครื่อง</div>
     <button class="btn" id="bgo" type="submit" disabled>บันทึกการยืม</button>
    </form></details></div>`:''}
   ${canReturn()?`<div class="card"><h2>คืนเครื่อง</h2><p class="hint">พิมพ์หรือสแกน ID CODE ที่ติดบนเครื่อง (เฉพาะผู้ดูแลระบบบันทึกการคืนได้)</p>
-   <form id="rf" autocomplete="off"><label class="f" for="rid">ID CODE เครื่องที่นำมาคืน<input type="text" id="rid" list="rids" value="${esc(prefillReturn)}" placeholder="พิมพ์หรือสแกน เช่น SYR-002" required></label>
+   <form id="rf" autocomplete="off"><label class="f" for="rid">ID CODE เครื่องที่นำมาคืน<input type="text" id="rid" list="rids" value="${esc(prefillReturn)}" placeholder="พิมพ์หรือสแกน เช่น SFM01618" required></label>
     <datalist id="rids">${mine.map(t=>`<option value="${t.eq}">${esc(byId(t.eq)?.type)} · ${esc(t.user)}</option>`).join('')}</datalist>
     <div class="acts" style="margin:0 0 12px"><button type="button" class="btn ghost sm" data-act="scan" data-t="rid">สแกน QR</button></div>
     <div class="info" id="rinfo">ยังไม่ได้ระบุ ID CODE</div>
@@ -421,7 +432,7 @@ function binfo(){
   if(!id){box.textContent='ยังไม่ได้เลือกเครื่อง';return}
   if(!e){box.textContent='ไม่พบ ID CODE นี้ในทะเบียน ตรวจตัวสะกดหรือสแกนใหม่';box.classList.add('blocked');return}
   const k=status(e),o=openTx(e.id);
-  const head=`<b class="mono">${e.id}</b> · ${esc(e.type)} ${tag(k)}<br><span class="mut">รุ่น ${esc(e.brand)} · เจ้าของ ${e.dept} · สอบเทียบถัดไป ${fd(e.cal)}</span>`;
+  const head=`<b class="mono">${e.id}</b> · ${esc(e.type)} ${tag(k)}<br><span class="mut">รุ่น ${esc(e.brand)} · สอบเทียบถัดไป ${fd(e.cal)}</span>`;
   if(k==='ok'){box.classList.add('okbox');box.innerHTML=head+'<br>พร้อมให้ยืม';go.disabled=false}
   else{box.classList.add('blocked');box.innerHTML=head+'<br><b class="bad">ยืมไม่ได้: '+(k==='bor'?'เครื่องถูกยืมโดย '+esc(o.user):k==='rep'?'เครื่องอยู่ระหว่างซ่อม':k==='pm'?'เครื่องเกินกำหนด PM ต้องให้ช่างทำ PM ก่อน':'เครื่องเกินกำหนดสอบเทียบ ต้องให้ช่างสอบเทียบก่อน')+'</b>'}
 }
@@ -563,6 +574,13 @@ document.addEventListener('click',ev=>{
   else if(a==='close')closeModal();
   else if(a==='stat')statModal(b.dataset.k,v);
   else if(a==='scan')startScan(b.dataset.t);
+  else if(a==='efnew')efOpen('');
+  else if(a==='efscan')startScan(raw=>efOpen(raw));
+  else if(a==='efedit')efOpen(id);
+  else if(a==='efscanin'){efCollect();startScan(raw=>efSetId(raw))}
+  else if(a==='efsave')efSave(false);
+  else if(a==='efsave2')efSave(true);
+  else if(a==='efdel')efDel();
   else if(a==='goborrow'){prefillBorrow=id;tab='loan';render();window.scrollTo(0,0)}
   else if(a==='goreturn'){prefillReturn=id;tab='loan';render();window.scrollTo(0,0)}
   else if(a==='seltype'){keepForm();selType=+b.dataset.i;render()}
@@ -762,7 +780,7 @@ function apprPanel(r){
     <ul class="pick" style="justify-content:flex-start">${rs.map(id=>{const ok=sc.includes(id);return `<li class="tag mono" style="${ok?'background:var(--ok)':'background:transparent;color:var(--tx);border:1px dashed var(--mut)'}">${ok?'✓ ':''}${id}</li>`}).join('')}</ul></div>`}).join('');
   const m=apprMsg[r.id];
   return `<div class="info" style="margin-top:10px"><b>สแกนจ่ายเครื่องให้ ${esc(r.dept)}</b><div class="mut">ระบบสุ่มรหัสเครื่องให้แล้วและตัดออกจากคลังแล้ว (กรอบเส้นประ) สแกน QR หรือพิมพ์ ID CODE ของเครื่องที่หยิบจริงจนครบจำนวน หากหยิบเครื่องอื่นชนิดเดียวกัน ระบบจะสลับรหัสให้</div>${rows}
-   <label class="f" for="aid_${r.id}">ID CODE เครื่องที่สแกน<input type="text" class="aid" id="aid_${r.id}" data-rid="${r.id}" autocapitalize="characters" autocomplete="off" placeholder="พิมพ์หรือสแกน เช่น INF-002"></label>
+   <label class="f" for="aid_${r.id}">ID CODE เครื่องที่สแกน<input type="text" class="aid" id="aid_${r.id}" data-rid="${r.id}" autocapitalize="characters" autocomplete="off" placeholder="พิมพ์หรือสแกน เช่น SFM01618"></label>
    <div class="hint" id="am_${r.id}" style="min-height:18px;${m&&!m.ok?'color:var(--bad);font-weight:700':''}">${m?esc(m.text):''}</div>
    <div class="acts"><button type="button" class="btn ghost sm" data-act="scan" data-t="aid_${r.id}">สแกน QR</button><button type="button" class="btn ghost sm" data-act="reroll" data-id="${r.id}">สุ่มรหัสใหม่</button><button type="button" class="btn ghost sm" data-act="unapprove" data-id="${r.id}">ยกเลิกการอนุมัติ</button></div>
    <div class="acts"><button type="button" class="btn" data-act="dispatch" data-id="${r.id}" ${done?'':'disabled'}>ยืนยันส่งมอบ ${reqScan(r)}/${reqQty(r)}</button></div></div>`;
@@ -890,7 +908,7 @@ function overdueList(){return S.eq.filter(e=>!e.rep&&(e.cal<TODAY||e.pm<TODAY))}
 function maintView(){
   const L=overdueList(),free=L.filter(e=>!openTx(e.id)),out=L.filter(e=>openTx(e.id));
   const od=ms=>Math.round((TODAY-ms)/DAY);
-  const card=e=>`<div class="card eq"><div class="eqh"><b class="mono">${e.id}</b>${tag(status(e))}</div><div>${esc(e.type)}</div><div class="mut">รุ่น ${esc(e.brand)} · ${esc(e.dept)}</div>
+  const card=e=>`<div class="card eq"><div class="eqh"><b class="mono">${e.id}</b>${tag(status(e))}</div><div>${esc(e.type)}</div><div class="mut">รุ่น ${esc(e.brand)}</div>
    ${e.cal<TODAY?`<div class="info" style="margin:8px 0 0"><b>Calibration (ทุก 1 ปี)</b><br><span class="mut">ครบกำหนด ${fd(e.cal)}</span> <span class="bad">เกิน ${od(e.cal)} วัน</span>
      <label class="f" for="mc_${e.id}" style="margin:8px 0 0">วันที่ทำ CAL ใหม่<input type="date" id="mc_${e.id}" value="${ymd(TODAY)}" max="${ymd(TODAY)}"></label></div>`:''}
    ${e.pm<TODAY?`<div class="info" style="margin:8px 0 0"><b>Preventive Maintenance (ทุก 6 เดือน)</b><br><span class="mut">ครบกำหนด ${fd(e.pm)}</span> <span class="bad">เกิน ${od(e.pm)} วัน</span>
@@ -919,12 +937,121 @@ function fixMaint(id){
   toast(`${id}: ตัดยอดเข้าคลังแล้ว พร้อมให้ยืม${upd.cal?` · CAL ถัดไป ${fd(e.cal)}`:''}${upd.pm?` · PM ถัดไป ${fd(e.pm)}`:''}`);render();
 }
 
+/* ---------- เพิ่ม / แก้ไขเครื่องมือแพทย์ (พิมพ์ ID CODE หรือสแกน QR) ---------- */
+let EF=null;
+const ID_RE=/(SFM|SGR|EPS)\d{5}/;
+const idFrom=raw=>{const t=String(raw||'').toUpperCase().replace(/[\s-]+/g,'');const m=t.match(ID_RE);return m?m[0]:t};
+const prefixesOf=typeName=>{const t=TYPES.find(x=>x.name===typeName);return t&&t.pre?t.pre:['SFM','SGR']};
+const hasHist=id=>S.tx.some(t=>t.eq===id);
+const pdate=v=>new Date(v+'T00:00:00').getTime();
+function efBlank(id,keep){
+  const pre=id.slice(0,3),t=TYPES.find(x=>x.pre&&x.pre.length===1&&x.pre[0]===pre)||(keep&&TYPES.find(x=>x.name===keep.type))||TYPES[0];
+  return {mode:'add',id,type:t.name,newType:'',model:keep&&keep.type===t.name?keep.model:(t.models[0]?t.models[0][0]:'__new'),newModel:'',
+    calLast:ymd(TODAY),pmLast:ymd(TODAY),calLast0:'',pmLast0:'',msg:'',confirmDel:false};
+}
+function efLoad(e){
+  const cl=ymd(e.calLast||addMonths(e.cal,-12)),pl=ymd(e.pmLast||addMonths(e.pm,-6));
+  return {mode:'edit',id:e.id,type:e.type,newType:'',model:e.brand,newModel:'',calLast:cl,pmLast:pl,calLast0:cl,pmLast0:pl,msg:'',confirmDel:false};
+}
+function efOpen(raw){if(!canTech())return;const id=idFrom(raw),e=id&&byId(id);EF=e?efLoad(e):efBlank(id);efModal()}
+function efSetId(raw){
+  const id=idFrom(raw),e=byId(id),keep=EF&&{type:EF.type==='__new'?TYPES[0].name:EF.type,model:EF.model};
+  EF=e?efLoad(e):efBlank(id,keep);
+  if(!e&&EF){/* รักษาค่าที่กรอกไว้แล้วเมื่อเป็นเครื่องใหม่ */}
+  efModal();
+}
+function efCollect(){
+  if(!EF)return;
+  const g=i=>{const el=$('#'+i);return el&&typeof el.value==='string'?el.value:null};
+  const m={id:'ef_id',type:'ef_type',newType:'ef_ntype',model:'ef_model',newModel:'ef_nmodel',calLast:'ef_cal',pmLast:'ef_pm'};
+  for(const k in m){const v=g(m[k]);if(v!==null)EF[k]=v}
+}
+function efModal(){
+  if(!EF)return;
+  const e0=EF.mode==='edit'?byId(EF.id):null,lock=!!(e0&&hasHist(e0.id));
+  const t=TYPES.find(x=>x.name===EF.type),models=t?t.models.map(x=>x[0]):[];
+  const newType=EF.type==='__new',newModel=newType||EF.model==='__new';
+  const m=$('#modal');
+  m.innerHTML=`<div class="mbox" role="dialog" aria-label="เพิ่มหรือแก้ไขเครื่องมือแพทย์" style="max-width:520px;max-height:92vh;overflow:auto;text-align:left">
+  <div class="eqh"><h2 style="margin:0;font-size:18px">${EF.mode==='edit'?'แก้ไขเครื่อง '+esc(EF.id):'เพิ่มเครื่องมือแพทย์ใหม่'}</h2><button class="btn ghost sm" type="button" data-act="close">ปิด</button></div>
+  <label class="f" for="ef_id">ID CODE (พิมพ์แล้วกด Enter หรือสแกน QR)<div class="acts" style="margin:0;flex-wrap:nowrap"><input type="text" id="ef_id" class="efid" value="${esc(EF.id)}" maxlength="20" autocapitalize="characters" autocomplete="off" placeholder="เช่น SFM01618" style="flex:1;min-width:0"><button class="btn ghost sm" type="button" data-act="efscanin">สแกน QR</button></div></label>
+  <div class="hint" style="margin:-4px 0 8px">${EF.mode==='edit'?'พบเครื่องนี้ในระบบ — กำลังแก้ไขข้อมูล พิมพ์หรือสแกน ID อื่นเพื่อเปลี่ยนไปเครื่องอื่น':EF.id?'ยังไม่มี ID CODE นี้ในระบบ — กรอกข้อมูลเพื่อเพิ่มเป็นเครื่องใหม่':'พิมพ์หรือสแกน ID CODE ถ้ามีในระบบแล้วจะเปิดให้แก้ไข ถ้ายังไม่มีจะเพิ่มเป็นเครื่องใหม่'}</div>
+  <label class="f" for="ef_type">ชนิดเครื่อง<select id="ef_type" class="efsel" ${lock?'disabled':''}>${TYPES.map(x=>`<option value="${esc(x.name)}" ${x.name===EF.type?'selected':''}>${esc(x.name)}</option>`).join('')}${lock?'':`<option value="__new" ${newType?'selected':''}>➕ ชนิดเครื่องใหม่...</option>`}</select></label>
+  ${newType?`<label class="f" for="ef_ntype">ชื่อชนิดเครื่องใหม่<input type="text" id="ef_ntype" value="${esc(EF.newType)}" maxlength="40" placeholder="เช่น Patient Monitor"></label>`:''}
+  ${newType?'':`<label class="f" for="ef_model">รุ่น<select id="ef_model" class="efsel" ${lock?'disabled':''}>${models.map(x=>`<option value="${esc(x)}" ${x===EF.model?'selected':''}>${esc(x)}</option>`).join('')}${lock?'':`<option value="__new" ${newModel?'selected':''}>➕ รุ่นใหม่...</option>`}</select></label>`}
+  ${newModel?`<label class="f" for="ef_nmodel">ชื่อรุ่นใหม่<input type="text" id="ef_nmodel" value="${esc(EF.newModel)}" maxlength="40" placeholder="เช่น TE-LM900"></label>`:''}
+  ${lock?'<div class="hint" style="margin:-4px 0 8px">แก้ชนิด/รุ่นไม่ได้ เพราะเครื่องนี้มีประวัติการยืมแล้ว</div>':''}
+  <div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:0 12px">
+   <label class="f" for="ef_cal">วันที่ทำ CAL ล่าสุด<input type="date" id="ef_cal" value="${esc(EF.calLast)}" max="${ymd(TODAY)}"><span class="mut" style="font-size:12px">รอบถัดไป +1 ปี</span></label>
+   <label class="f" for="ef_pm">วันที่ทำ PM ล่าสุด<input type="date" id="ef_pm" value="${esc(EF.pmLast)}" max="${ymd(TODAY)}"><span class="mut" style="font-size:12px">รอบถัดไป +6 เดือน</span></label></div>
+  <div class="hint" id="ef_msg" style="min-height:18px;${EF.msg?'color:var(--bad);font-weight:700':''}">${esc(EF.msg)}</div>
+  <div class="acts"><button class="btn" type="button" data-act="efsave">${EF.mode==='edit'?'บันทึกการแก้ไข':'บันทึกเครื่องใหม่'}</button>${EF.mode==='add'?'<button class="btn ghost" type="button" data-act="efsave2">บันทึกและเพิ่มเครื่องถัดไป</button>':''}
+   ${EF.mode==='edit'&&canReturn()&&!hasHist(EF.id)?`<button class="btn ghost" type="button" data-act="efdel" style="color:var(--bad)">${EF.confirmDel?'ยืนยันลบเครื่องนี้':'ลบเครื่อง'}</button>`:''}</div></div>`;
+  m.hidden=false;
+}
+function efSave(again){
+  if(!canTech()||!EF)return;efCollect();
+  const err=t=>{EF.msg=t;beep('err');efModal()};
+  const id=idFrom(EF.id),pre=id.slice(0,3);
+  if(!/^(SFM|SGR|EPS)\d{5}$/.test(id))return err('ID CODE ต้องเป็น SFM, SGR หรือ EPS ตามด้วยเลข 5 หลัก ไม่มีขีด เช่น SFM01618');
+  const ex=byId(id);
+  const chkType=EF.type==='__new'?'':EF.type;
+  if(chkType&&!prefixesOf(chkType).includes(pre))return err(`${chkType} ใช้ ID CODE ขึ้นต้นด้วย ${prefixesOf(chkType).join(' หรือ ')} เท่านั้น`);
+  if(EF.mode==='add'&&ex)return err('มี ID CODE นี้ในระบบแล้ว กด Enter ที่ช่อง ID เพื่อเปิดแก้ไข');
+  if(EF.mode==='edit'&&(!ex||ex.id!==EF.id))return err('ไม่พบเครื่องที่จะแก้ไข');
+  const newType=EF.type==='__new';let tn,k,mn,modelNew=false;
+  if(newType){
+    tn=EF.newType.trim();if(!tn)return err('กรอกชื่อชนิดเครื่องใหม่');
+    if(TYPES.some(t=>t.name.toLowerCase()===tn.toLowerCase()))return err('มีชนิดเครื่องชื่อนี้แล้ว เลือกจากรายการ');
+    k=pre;let n=2;while(TYPES.some(t=>t.k===k))k=pre+(n++);
+    mn=EF.newModel.trim();if(!mn)return err('กรอกชื่อรุ่นของชนิดเครื่องใหม่');modelNew=true;
+  }else{
+    tn=EF.type;const t=TYPES.find(x=>x.name===tn);if(!t)return err('เลือกชนิดเครื่อง');
+    if(EF.model==='__new'){mn=EF.newModel.trim();if(!mn)return err('กรอกชื่อรุ่นใหม่');
+      const dup=t.models.find(x=>x[0].toLowerCase()===mn.toLowerCase());if(dup)mn=dup[0];else modelNew=true}
+    else mn=EF.model;
+  }
+  if(EF.mode==='edit'&&hasHist(ex.id)&&(ex.type!==tn||ex.brand!==mn))return err('แก้ชนิด/รุ่นไม่ได้ เพราะเครื่องนี้มีประวัติการยืมแล้ว');
+  const cl=pdate(EF.calLast),pl=pdate(EF.pmLast);
+  if(isNaN(cl)||isNaN(pl))return err('กรอกวันที่ทำ CAL และ PM ล่าสุดให้ครบ');
+  if(cl>TODAY||pl>TODAY)return err('วันที่ทำ CAL/PM ล่าสุดต้องไม่เป็นวันในอนาคต');
+  if(newType)S.custom.types.push({k,name:tn});
+  if(modelNew)S.custom.models.push({type:tn,model:mn});
+  applyCustom();
+  if(EF.mode==='add'){
+    S.eq.push({id,type:tn,brand:mn,cal:addMonths(cl,12),pm:addMonths(pl,6),calLast:cl,pmLast:pl,rep:false});
+  }else{
+    Object.assign(ex,{type:tn,brand:mn});
+    if(EF.calLast!==EF.calLast0){ex.calLast=cl;ex.cal=addMonths(cl,12)}
+    if(EF.pmLast!==EF.pmLast0){ex.pmLast=pl;ex.pm=addMonths(pl,6)}
+  }
+  save();beep('ok');
+  const added=EF.mode==='add',keep={type:tn,model:mn};
+  toast(added?`เพิ่มเครื่อง ${id} (${tn} รุ่น ${mn}) แล้ว`:`แก้ไขข้อมูล ${id} แล้ว`);render();
+  if(again&&added){EF=efBlank('',keep);EF.type=tn;EF.model=mn;efModal();const i=$('#ef_id');if(i&&i.focus)i.focus()}else{EF=null;closeModal()}
+}
+function efDel(){
+  if(!canReturn()||!EF||EF.mode!=='edit')return;efCollect();
+  const e=byId(EF.id);if(!e)return;
+  if(hasHist(e.id)){EF.msg='ลบไม่ได้ เพราะเครื่องนี้มีประวัติการยืมแล้ว (ใช้ "ส่งซ่อม" แทนถ้าเลิกใช้งาน)';beep('err');efModal();return}
+  if(!EF.confirmDel){EF.confirmDel=true;EF.msg='กด "ยืนยันลบเครื่องนี้" อีกครั้งเพื่อลบออกจากระบบถาวร';efModal();return}
+  S.eq=S.eq.filter(x=>x.id!==e.id);save();beep('ok');toast(`ลบเครื่อง ${e.id} แล้ว`);EF=null;closeModal();render();
+}
+document.addEventListener('change',e=>{
+  const c=e.target.classList;if(!c||!EF)return;
+  if(c.contains('efid')){efCollect();efSetId(e.target.value)}
+  else if(c.contains('efsel')){efCollect();
+    if(e.target.id==='ef_type'&&EF.type!=='__new'){const t=TYPES.find(x=>x.name===EF.type);EF.model=t&&t.models[0]?t.models[0][0]:'__new'}
+    EF.msg='';efModal()}
+});
+document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.classList&&e.target.classList.contains('efid')){e.preventDefault();efCollect();efSetId(e.target.value)}});
+
 /* ---------- สแกน QR ด้วยกล้อง (ใช้ได้บนโทรศัพท์: กล้องสด + ถ่ายรูป/เลือกรูป QR) ---------- */
 let scanStream=null,scanRAF=0,scanTimer=0;
 function stopScan(){cancelAnimationFrame(scanRAF);clearTimeout(scanTimer);if(scanStream){scanStream.getTracks().forEach(t=>t.stop());scanStream=null}}
 function closeModal(){stopScan();$('#modal').hidden=true}
 /* ดึงรหัสเครื่องจากค่าที่อ่านได้ (รองรับ QR ที่เป็น ID ตรง ๆ หรือเป็นลิงก์ที่มี ID) */
-function normCode(v){const t=String(v||'').trim().toUpperCase();const m=t.match(/[A-Z]{3}-\d{3}/);return m?m[0]:t}
+function normCode(v){return idFrom(v)}
 /* โหลดตัวอ่าน QR สำรอง (jsQR) ถ้ายังไม่พร้อม — ลองหลายแหล่ง */
 function loadJsQR(){
   if(window.jsQR)return Promise.resolve(true);
@@ -947,6 +1074,7 @@ async function decodeQR(src,w,h){
   return '';
 }
 function scanDone(tid,val){
+  if(typeof tid==='function'){closeModal();try{navigator.vibrate&&navigator.vibrate(80)}catch(e){}beep('scan');toast('สแกนได้ '+idFrom(val));tid(String(val));return}
   const code=normCode(val);closeModal();
   const i=$('#'+tid);if(i){i.value=code;i.dispatchEvent(new Event('input',{bubbles:true}))}
   try{navigator.vibrate&&navigator.vibrate(80)}catch(e){}
