@@ -696,6 +696,15 @@ function handlePhoto(inp){
 }
 document.addEventListener('change',e=>{if(e.target.classList&&e.target.classList.contains('phin'))handlePhoto(e.target)});
 
+/* รูปรุ่นสำหรับทุกเครื่อง: วางไฟล์ในโฟลเดอร์ img/ ข้างไฟล์ index.html ตั้งชื่อ = รหัสชนิด-ชื่อรุ่น (ตัวพิมพ์เล็ก ขีดกลางแทนช่องว่าง)
+   เช่น inf-te-lm830.jpg  (รองรับ .jpg .png .jpeg .webp) — รูปที่อัปโหลดในเบราว์เซอร์ (S.photos) จะแสดงก่อนเฉพาะเครื่องนั้น */
+const PHOTO_EXT=['jpg','png','jpeg','webp'];
+const photoBase=(t,model)=>'img/'+t.k.toLowerCase()+'-'+model.toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-+|-+$/g,'');
+function photoMiss(el){
+  const i=(+el.dataset.i||0)+1;
+  if(i<PHOTO_EXT.length){el.dataset.i=i;el.src=el.dataset.base+'.'+PHOTO_EXT[i];return}
+  const sp=document.createElement('span');sp.textContent='ยังไม่มีรูป';el.replaceWith(sp);
+}
 function modelCards(ti){
   const t=TYPES[ti];
   return `<div class="acts" style="margin:0 0 10px;align-items:center"><button class="btn ghost sm" type="button" data-act="back">← กลับ</button><b style="font-size:17px">${esc(t.name)}</b><span class="mut">เลือกรุ่นที่ต้องการยืม</span></div>
@@ -704,7 +713,8 @@ function modelCards(ti){
     const cls=s.ok===0?'out':s.ok<=1?'low':'';
     const pk=t.name+'|'+s.model,img=S.photos[pk];
     const pid='ph_'+ti+'_'+mi;
-    return `<div class="card tc ${cls}"><div class="mimg">${img?`<img src="${img}" alt="รูปเครื่อง ${esc(t.name)} รุ่น ${esc(s.model)}" loading="lazy">`:'<span>ยังไม่มีรูป</span>'}</div>
+    return `<div class="card tc ${cls}"><div class="mimg">${img?`<img src="${img}" alt="รูปเครื่อง ${esc(t.name)} รุ่น ${esc(s.model)}" loading="lazy">`:`<img src="${photoBase(t,s.model)}.jpg" data-base="${photoBase(t,s.model)}" data-i="0" alt="รูปเครื่อง ${esc(t.name)} รุ่น ${esc(s.model)}" loading="lazy" onerror="photoMiss(this)">`}</div>
+     ${canTech()?`<div class="mut" style="font-size:12px;margin:-4px 0 4px">ไฟล์สำหรับขึ้นเว็บ: <span class="mono">${photoBase(t,s.model)}.jpg</span></div>`:''}
      ${canTech()?`<div class="acts" style="margin:0"><label class="btn ghost sm" for="${pid}" style="cursor:pointer">${img?'เปลี่ยนรูป':'เพิ่มรูป'}</label><input type="file" accept="image/*" class="phin" id="${pid}" data-ti="${ti}" data-mi="${mi}" style="position:absolute;left:-9999px">${img?`<button type="button" class="btn ghost sm" data-act="phdel" data-ti="${ti}" data-mi="${mi}">ลบรูป</button>`:''}</div>`:''}
      <b>${mi+1}) รุ่น ${esc(s.model)}</b>
      <div class="big">${s.ok}<small> / ${s.total} เครื่อง ว่างในคลัง</small></div>
