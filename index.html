@@ -162,7 +162,7 @@ const DEPTS=['ER','ICU','อายุรกรรม','ศัลยกรรม'
 /* ===== ตั้งค่าฐานข้อมูลกลาง (ให้ทุกเครื่องเห็นข้อมูลเดียวกัน) =====
    วาง URL ของ Firebase Realtime Database ในเครื่องหมายคำพูดด้านล่าง เช่น 'https://ชื่อโปรเจกต์-default-rtdb.asia-southeast1.firebasedatabase.app'
    ถ้าเว้นว่างไว้ ระบบจะเก็บข้อมูลเฉพาะในเบราว์เซอร์ของแต่ละเครื่อง (เครื่องอื่นจะไม่เห็น) */
-const CLOUD_URL='';
+const CLOUD_URL='https://medloan-917ca-default-rtdb.asia-southeast1.firebasedatabase.app/';
 const CLOUD_ROOT='medloan_v1';
 const CLOUD_POLL=4000;              // ตรวจข้อมูลใหม่จากเซิร์ฟเวอร์ทุก 4 วินาที
 const CL={on:!!CLOUD_URL,ready:false,dirty:false,pushing:false,pulling:false,blobs:{},shadow:null,lastRaw:'',st:'',gaveUp:!CLOUD_URL};
